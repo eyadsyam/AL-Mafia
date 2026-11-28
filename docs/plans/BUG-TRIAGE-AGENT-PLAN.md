@@ -1,6 +1,6 @@
 # Report a problem v2 + AI triage agent: plan (v2)
 
-Status: **plan only, waiting for the owner's OK**.
+Status: **plan only; the owner answered §9 on 28/11. Building waits for the owner's word.**
 - Branch `feature/bug-triage-agent`, cut from `origin/main` at `39fd4587` (1.7.0+23). No game code has changed.
 - It ships with the next planned update (no extra version for it), behind flags that stay off until the owner turns them on.
 - Code is written per the repo's rules: mockups first, Sonnet/Codex implement, Claude reviews and runs the gates.
@@ -72,7 +72,7 @@ If after 4 weeks the auto-answer rate is under 20% and actionable reports are un
   - the agent's answer;
   - a reply box when the agent asked for more information. The reply re-runs triage on the same report and does not open a new one.
 - **Closing the loop:** when the fixing build is installed, the report shows «اتصلحت في نسخة N، شكرًا إنك بلّغت».
-  - **Option for the owner:** a one-time «صائد الأخطاء» badge, plus a small coin thank-you for the first reporter of an issue that was really fixed. The cap is 1 a week. Coins stay cosmetic only (terms §5), so nothing is paid out for ordinary reports and there is no spam incentive.
+  - There is no reward. The owner's priority is the reporting itself, so nothing invites spam.
 - **Known problems banner:** when an open issue is critical or has many reports, the owner flips one switch and every player sees «عارفين إن … وبنصلحها». Players stop reporting what is already known.
 
 ## 4. The owner's side
@@ -88,7 +88,7 @@ If after 4 weeks the auto-answer rate is under 20% and actionable reports are un
   - the issue link and the reply sent;
   - buttons «صحّح القرار», «رد بنفسك» and «اقفل».
 - **Low confidence goes to the owner, not the player.** When the agent is unsure (confidence < 0.6) or a guard check fails (§6.4), the player gets a neutral «وصلنا، بنراجعه» and the row is marked «needs a human».
-- **Fixes close the loop automatically.** A GitHub `issues.closed` webhook (or a `fixed-in:N` label) reaches n8n, which marks every linked report fixed in build N. The players see it when they update. The owner does nothing extra.
+- **Fixes close the loop automatically.** n8n polls GitHub every 15 minutes for issues closed with a `fixed-in:N` label, and marks every linked report fixed in build N. The players see it when they update. The owner does nothing extra.
 - **A weekly digest e-mail every Sunday:**
   - the number of reports;
   - the % answered automatically;
@@ -98,7 +98,7 @@ If after 4 weeks the auto-answer rate is under 20% and actionable reports are un
 ## 5. Architecture
 
 ```
-Game (Android / web)                 Supabase                                 n8n (owner's PC now, a host later)
+Game (Android / web)                 Supabase                                 n8n (free Oracle VM, outbound only)
  report sheet ─ call ─▶ edge `bug_report`                                    ┌ «Queue Poller» (every 1 min)
    + diagnostics           · validate, limits, insert `bug_reports`          │   claims up to 5 reports ─┐
    + error tail            · status = queued                                  │                           ▼
@@ -108,7 +108,7 @@ Game (Android / web)                 Supabase                                 n8
                        edge `triage_api` (secret, service only)  ◀──────────┤ claim / snapshot / result
                          · claim_next(n)  · support_snapshot(report)          │
                          · post_result(report, decision…)                     ├ «Course Demo» webhook → Triage Core
-                         · mark_fixed(issue, build)                           ├ «GitHub Fixed» webhook → mark_fixed
+                         · mark_fixed(issue, build)                           ├ «GitHub Fixed» (poll every 15 min) → mark_fixed
  admin «البلاغات» ◀ admin rpcs                                                ├ «Weekly Digest» (Sunday 10:00)
                                                                               └ «Error Handler» (error trigger)
 ```
@@ -190,8 +190,8 @@ Game (Android / web)                 Supabase                                 n8
 ### 6.3 Model and cost
 - Gemini 2.5 Flash, with Gemini 3 Flash as the fallback, at temperature 0 and at most 6 iterations.
 - Lookups run in parallel in the first step, so a run takes about 3 model calls.
-- **The free tier (about 20 requests a day per model) is enough for the course, not for players.** For launch the owner picks a paid key with a daily budget cap, set in n8n.
-- When the quota is out, reports stay queued and are retried hourly. Players see «بنراجعه» and never an error.
+- **Free tier only** (owner, 28/11). The budget strategy is in §9.2: the rule layer, context packing, model rotation and a daily meter.
+- When the quota is out, reports stay queued until the reset. Players see «بنراجعه» and never an error.
 
 ### 6.4 Guards: code checks after the agent, because the agent is not trusted blindly
 Already seen live on 28/11: when a tool failed, the agent invented an owner e-mail. The guards below make that structurally impossible, not just discouraged by the prompt.
@@ -238,14 +238,34 @@ Already seen live on 28/11: when a tool failed, the agent invented an owner e-ma
 | G8 | Owner-only rollout: flags on for the owner's accounts on the live project for a week of real use | **Owner's word** for migrations live and edge deploys; the digest is read together |
 | G9 | Everyone, with the next update | **Owner's word** for build, upload and the flag flip, then a 4-week metric review (§1) |
 
-## 9. What the owner decides
+## 9. Decisions (owner, 28/11)
 
-1. **Where n8n runs for players:** the owner's PC, which works with the pull model but stalls while it is off, or an always-on host such as a small VPS or n8n Cloud.
-2. **Gemini:** a paid key with a daily budget cap, or the free tier with a soft launch only.
-3. **The thank-you for confirmed fixed bugs:** badge only, badge plus a small coin gift, or none.
-4. **The moment banners:** all four, or only crash and purchase.
-5. **Screenshots in v1**, or later.
-6. **`device_info_plus`** as the one new dependency.
+1. **n8n runs on a free, always-on server.**
+   - **Oracle Cloud Always Free**: an Ampere A1 VM, Docker n8n, with SQLite data on the boot volume plus a nightly backup to Drive.
+   - **Sizing:** 1 OCPU and 4 GB RAM. Oracle reclaims Always Free VMs that stay idle, so keep the VM small enough that n8n's own use does not look idle, and check the metric in week 1.
+   - **Backup host:** Google Cloud e2-micro (always free in us-central1, 1 GB RAM plus a 2 GB swap).
+   - **The owner's steps:** both need the owner to create the account and pass card verification. No charge is made inside the free limits.
+   - **Nothing needs an open port.** Thanks to the pull model and the GitHub-closed poll (below), nothing reaches the server from outside. The editor is reached through an SSH tunnel (`ssh -L 5678:localhost:5678`), which also makes the Google OAuth redirect `localhost` work.
+2. **Gemini stays on the free tier.** Design for a small quota (about 20 requests a day per model, seen in this project):
+   - **A rule layer runs before the AI, at no cost:**
+     - the same text from the same device within 24 h joins the earlier report;
+     - a payment report whose snapshot shows a pending transfer within its 72 h is answered from a fixed template.
+   - **Context packing.** Triage Core fetches the FAQ, the team, known issues and open-issue titles with plain nodes, cached for 10 minutes, and puts them in the prompt. The agent's tools are left for writes, the snapshot and opening one issue in full. An average report then needs about 2 model calls instead of 3.
+   - **Model rotation:** Gemini 2.5 Flash, then 2.5 Flash-Lite, then 3 Flash. Each has its own free quota, for about 25–30 reports a day in all.
+   - **A daily budget meter.** When it runs out, reports wait in the queue until the quota resets at 10:00 Cairo (midnight Pacific). Critical keywords (paid, crash, account lost) still alert the owner by plain rule, with no AI.
+   - **Privacy.** The free tier may be used by Google to improve its products, so only the report text, the diagnostics and the snapshot fields are sent. Never names, e-mails or ids. The privacy line says so.
+3. **No reward.** The reporting itself is what matters.
+4. **Moment banners: all four, capped.**
+   - Crash, disconnect and purchase are banners, at most 1 a day and never in a match.
+   - The low-rating case is a line in the rating sheet's thanks state, not a banner.
+5. **Screenshots in v1, opt-in.**
+   - Only from non-match screens.
+   - Compressed to ≤ 300 KB on the device.
+   - Stored in a private bucket with a 30-day TTL (≈ 270 MB at 30 a day, inside the free 1 GB).
+   - Shown to the owner only, never sent to GitHub or Gemini.
+6. **`device_info_plus`: yes.** It is the one new dependency.
+
+The **GitHub Fixed** loop polls closed issues every 15 minutes instead of a webhook, so no inbound URL is needed.
 
 ## 10. How the course project uses this (deadline Mon 7/12)
 
