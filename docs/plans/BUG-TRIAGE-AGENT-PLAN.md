@@ -1,163 +1,279 @@
-# Report a problem v2 + AI triage agent: plan
+# Report a problem v2 + AI triage agent: plan (v2)
 
-Status: **draft, waiting for the owner's OK**. Branch `feature/bug-triage-agent`, cut from `origin/main` at `39fd4587` (1.7.0+23).
-Nothing here is built or shipped yet. The feature rides with the next planned update (no extra version for it). It ships behind a flag that stays off until the owner turns it on.
+Status: **plan only, waiting for the owner's OK**.
+- Branch `feature/bug-triage-agent`, cut from `origin/main` at `39fd4587` (1.7.0+23). No game code has changed.
+- It ships with the next planned update (no extra version for it), behind flags that stay off until the owner turns them on.
+- Code is written per the repo's rules: mockups first, Sonnet/Codex implement, Claude reviews and runs the gates.
 
-This feature is also the owner's New Trend course final project (n8n + AI Agent, discussion 7/12). The n8n workflow lives in `D:\ACU\New Trend\Tasks\Final Project - Bug Triage Agent\`. The game and the course share one workflow: the course demo uses its own web screen, and the game sends real reports.
+v2 replaces the first draft after the owner's review ("think more: will this really be worth it, and will it be built right"). What changed is listed in §12.
+
+This feature is also the owner's New Trend course final project (n8n + AI Agent, discussion Mon 7/12). The n8n side lives in `D:\ACU\New Trend\Tasks\Final Project - Bug Triage Agent\`. §10 says how the course and the game share it without the course deadline bending the game's quality.
 
 ---
 
-## 1. Why: what is wrong today
+## 1. The point: what "worth it" means, in numbers
 
-The only way a player can report a problem today is the «مشكلة» tile inside «اقترح تحسين» (`lib/ui/feedback/feedback_sheet.dart`, edge `player_feedback`, table `player_feedback`). The owner judges it weak. Concretely:
+The feature earns its place only if it moves these. Each one is measured before launch (the baseline) and every week after.
 
-| # | Today | Effect |
+| Metric | Today (baseline to measure) | Target 4 weeks after launch |
 |---|---|---|
-| 1 | A problem is just one of six suggestion tiles, at most 500 characters. | Bugs and ideas sit in one inbox, and nothing marks a bug as urgent. |
-| 2 | Only `kind`, `body`, `build` and `platform` are sent: no device, no OS version, no mode or phase, no room, no error. | The owner has to guess how to reproduce a bug, and most reports cannot be acted on. |
-| 3 | The player gets «اقتراحك وصل» and never hears back. | The player has no report number, no status and no answer, so they don't report again and leave a 1-star review instead. |
-| 4 | The owner reads every row by hand in the admin screen. Statuses are new, read and planned. | There is no duplicate detection, no severity and no link to a tracker. Ten players with the same crash become ten rows to read. |
-| 5 | Nothing is ever captured when the app actually fails: no crash or error reporting at all. | The most useful evidence, the error the player just hit, is lost. |
-| 6 | Sign-in is required before reporting. | A player whose sign-in is the thing that is broken cannot report it. |
+| Problem reports that can be acted on (have the device, the place in the game and the steps) | almost none: the text is ≤500 characters and carries no context | ≥ 80% |
+| Time to the player's first answer | never (no reply exists) | ≤ 2 min median while n8n is up |
+| Reports answered with no owner work (FAQ, known issue, payment status) | 0% | ≥ 40% |
+| Owner minutes per 10 reports | read every row by hand | ≤ 5 (only critical and low-confidence ones) |
+| Duplicate collapse (reports per GitHub issue) | no issues exist | measured; the top-3 issues drive the next update's fix list |
+| Report → fix → player told | the loop does not exist | 100% of fixed issues tell their reporters in the app |
+| 1–2★ Play reviews that mention a bug | measured from the Play Console | going down |
 
-## 2. What we build: the target experience
+If after 4 weeks the auto-answer rate is under 20% and actionable reports are under 50%, the agent is not paying for itself. Then we keep the v2 report sheet (which is useful on its own) and switch triage off with the flag.
 
-**For the player**, a separate «بلّغ عن مشكلة» entry in Settings, in the profile menu, and on the error and «الاتصال اتقطع» states.
-- The suggestion sheet keeps «اقترح تحسين» for ideas only. Its «مشكلة» tile moves the player to the new sheet.
-- **One bottom sheet** (house rule: sheets over screens). It asks:
-  - «حصل إيه؟»: free text, 10–1500 characters;
-  - «كنت فين؟»: chips (before the match, night, day, vote, end of match, store, profile, online lobby);
-  - «حصلت كام مرة؟»: once, sometimes, every time.
-  - It also offers an optional screenshot, the last one the app captured, which the player can untick.
-- **Collected automatically, and shown under «بيتبعت معاه لوحده»:**
-  - build, platform, OS version and device model;
-  - app language and screen size;
-  - mode, phase and room code of the current or last match;
-  - the last 20 lines of the in-app error log (§4.3).
-  - Roles are never included, and neither is anything Doc 05 protects.
-- The player gets a **report number** at once (`MM-xxxxxx`), and a **«بلاغاتي»** list shows each report's status: received, being reviewed, known problem, needs info, fixed in version X.
-- **The answer comes back inside the game** (and by e-mail when the player has one) within about a minute. Three kinds of answer:
-  - a known problem: «دي مشكلة معروفة، بنصلحها»;
-  - a FAQ answer: «ده مش عطل: الدور ده بيشتغل كده…»;
-  - a question back: «محتاجين تعرفنا كنت أونلاين ولا قعدة».
-- **No sign-in needed.** An anonymous player can report too; the e-mail field is optional for them. This is safe because the rate limits move to the device and the account.
+## 2. What is wrong today (checked in the code)
 
-**For the owner:**
-- Every report is **triaged in under a minute** by the agent: new bug, duplicate, needs info, critical, or not a bug.
-- New bugs become **GitHub issues**, labelled by area and severity, with reproduction context. The issue never carries the player's e-mail or id.
-- Duplicates become a comment plus a «+1» on the existing issue, so the issue with the most +1s is the next fix.
-- **Critical problems ping the owner at once:** crash on start, purchases or coins lost, online unjoinable, data loss. They arrive as a push (the existing `push_owner`) and an e-mail.
-- The admin screen shows, for every report: the decision, the severity, the issue link and the reply that was sent.
-  - When the owner marks an issue fixed in build N, every player on that issue sees «اتصلحت في نسخة N» in «بلاغاتي».
-- A weekly line: reports, % answered automatically, duplicate rate, time to first reply, and the top 3 areas.
+| # | Fact | Where |
+|---|---|---|
+| 1 | «مشكلة» is one of six tiles in «اقترح تحسين»; bugs and ideas share one inbox | `lib/ui/feedback/feedback_sheet.dart` |
+| 2 | The payload is `kind, body (≤500), build, platform`: no OS, no device, no mode or phase, no room, no error | `feedback_api.dart`, edge `player_feedback` |
+| 3 | Sign-in is required (`SIGN_IN_REQUIRED`), so a player whose sign-in is broken cannot report it | migration `20261109000200_feedback_rules.sql` |
+| 4 | The player gets «اقتراحك وصل» and nothing after it: no number, no status, no answer | `feedback_sheet.dart` |
+| 5 | The owner reads each row by hand. Status is only new, read or planned, with no severity, no duplicates and no tracker | `owner_review_screen.dart`, `admin_feedback` |
+| 6 | Crashlytics exists **on Android only**. Every Dart error is sent as `fatal: true` (non-fatal ones too). **Web has no error reporting**. Nothing links a player's report to the crash it describes | `lib/platform/crash_reporting.dart` |
+| 7 | A 1–3★ in-app rating goes to a separate table and leads nowhere | `rating_sheet.dart`, `submit_rating` |
 
-## 3. Architecture
+## 3. The player's side
+
+### 3.1 Where the player can report
+- **Always available:** a «بلّغ عن مشكلة» row in Settings and in the profile menu.
+  - The «مشكلة» tile in «اقترح تحسين» opens the new sheet, so the suggestion sheet becomes ideas only.
+- **Offered at the right moment (the main gain).** A small dismissible banner, at most one a day and never during a match (Doc 05: nothing appears over match phases). It is pre-filled with what happened:
+  - next launch after the app **closed unexpectedly** (a clean-exit flag left unset): «اللعبة قفلت فجأة؟ ابعتلنا في ثانية»;
+  - an online match that **ended by a disconnect** or a room closed under the player;
+  - a **purchase or transfer that failed** or is still pending after its time limit;
+  - a **1–3★ rating** in the rating sheet: the thanks state also offers «فيه مشكلة معينة؟».
+    - It never hides or blocks the Play review option. That would be review gating, which Play policy forbids.
+
+### 3.2 The sheet (one bottom sheet, house rule)
+- The player fills in:
+  - «حصل إيه؟» (10–1500 characters);
+  - «كنت فين؟» chips (before the match, night, day, vote, end, store, profile, online lobby), pre-selected when the app knows;
+  - «حصلت كام مرة؟» (once, sometimes, every time).
+- **The block «بيتبعت معاه لوحده» is visible and can be expanded**, so the player sees exactly what leaves the phone. It holds:
+  - build, platform, OS and device, language, screen size, app uptime;
+  - network type, online health (last RTT, reconnects in this session, voice state: mic permission and ICE state);
+  - the current or last match as mode, phase name, player count and room code;
+  - **the last 20 error-log lines** (§5.3).
+  - **Never included:** roles, night targets, whisper text, chat, or any field Doc 05 protects.
+- **The screenshot is opt-in** (off by default). It can only be taken from non-match screens, so a card face or night screen can never be captured.
+- **Anonymous players can report.** E-mail is optional for them. The limits sit on the account plus a device hash (§5.1).
+
+### 3.3 After sending
+- A **report number** right away (`MM-7K2QX4`).
+- A **«بلاغاتي»** list. Each report shows:
+  - its status: received, being reviewed, known problem, need info, sent to the team, fixed;
+  - the agent's answer;
+  - a reply box when the agent asked for more information. The reply re-runs triage on the same report and does not open a new one.
+- **Closing the loop:** when the fixing build is installed, the report shows «اتصلحت في نسخة N، شكرًا إنك بلّغت».
+  - **Option for the owner:** a one-time «صائد الأخطاء» badge, plus a small coin thank-you for the first reporter of an issue that was really fixed. The cap is 1 a week. Coins stay cosmetic only (terms §5), so nothing is paid out for ordinary reports and there is no spam incentive.
+- **Known problems banner:** when an open issue is critical or has many reports, the owner flips one switch and every player sees «عارفين إن … وبنصلحها». Players stop reporting what is already known.
+
+## 4. The owner's side
+
+- **Critical in under 2 minutes:** a push (existing `push_owner`) and an e-mail. Critical means paid but nothing delivered, the app will not open, a match crashes for everyone, or saved data or an account is lost.
+- **GitHub issues** written in English, labelled by area and severity, with steps to reproduce. They never contain the player's e-mail, user id, room code or screenshot.
+  - Duplicates add a comment and raise a `reports: N` counter in the issue body, so the issue list sorted by that counter is the fix list.
+- **An admin «البلاغات» tab.** Filters: decision, severity, area, needs a human. Each row shows:
+  - the player's text;
+  - the diagnostics and error tail;
+  - the screenshot, through a signed link;
+  - the agent's decision with its confidence;
+  - the issue link and the reply sent;
+  - buttons «صحّح القرار», «رد بنفسك» and «اقفل».
+- **Low confidence goes to the owner, not the player.** When the agent is unsure (confidence < 0.6) or a guard check fails (§6.4), the player gets a neutral «وصلنا، بنراجعه» and the row is marked «needs a human».
+- **Fixes close the loop automatically.** A GitHub `issues.closed` webhook (or a `fixed-in:N` label) reaches n8n, which marks every linked report fixed in build N. The players see it when they update. The owner does nothing extra.
+- **A weekly digest e-mail every Sunday:**
+  - the number of reports;
+  - the % answered automatically;
+  - the median time to the first answer;
+  - the top 5 issues by reports, new critical issues, the agent's corrected decisions, and the Gemini quota used.
+
+## 5. Architecture
 
 ```
-Game (Android / web)                Supabase                                n8n (AI Bug Triage Agent)
- «بلّغ عن مشكلة» sheet  ── call ──▶  edge `bug_report`                       Webhook (header secret)
-   + auto diagnostics                 · validate, rate-limit (device+user)    → Normalize / IF valid
-   + error-log tail                   · insert `bug_reports` (status=received)→ AI Agent (Gemini + fallback)
-   + optional screenshot              · upload screenshot (private bucket)        tools: search issues, create issue,
- «بلاغاتي» list  ◀── select ──        · if flag on: POST to n8n (waitUntil,        comment +1, lookup team, lookup FAQ
-   status + reply                       3s timeout; failure = stays received)   → Switch on decision → emails, log
-                                    edge `bug_report_triaged`  ◀── POST ───  → callback with decision, severity,
-                                      (header secret) updates the row,          issue number/url, reply_to_player
-                                      push_owner if critical
- Admin «البلاغات» tab ◀── admin rpc
+Game (Android / web)                 Supabase                                 n8n (owner's PC now, a host later)
+ report sheet ─ call ─▶ edge `bug_report`                                    ┌ «Queue Poller» (every 1 min)
+   + diagnostics           · validate, limits, insert `bug_reports`          │   claims up to 5 reports ─┐
+   + error tail            · status = queued                                  │                           ▼
+   + opt-in screenshot     · screenshot → private bucket (30-day TTL)          │      «Triage Core» (sub-workflow)
+ «بلاغاتي» ◀ select ─ rpc `my_bug_reports`                                    │      guards → AI Agent → guards
+ known-issue banner ◀ `economy_config` / `known_issues`                       │      → GitHub / e-mails / log
+                       edge `triage_api` (secret, service only)  ◀──────────┤ claim / snapshot / result
+                         · claim_next(n)  · support_snapshot(report)          │
+                         · post_result(report, decision…)                     ├ «Course Demo» webhook → Triage Core
+                         · mark_fixed(issue, build)                           ├ «GitHub Fixed» webhook → mark_fixed
+ admin «البلاغات» ◀ admin rpcs                                                ├ «Weekly Digest» (Sunday 10:00)
+                                                                              └ «Error Handler» (error trigger)
 ```
 
-Decisions and why:
-- **The game never calls n8n directly.** The edge function holds the webhook URL and secret (Supabase secrets `TRIAGE_WEBHOOK_URL`, `TRIAGE_WEBHOOK_SECRET`). The app ships no secret, and n8n can move without an app update.
-- **Losing a report is impossible by design.** The row is written first, and triage is a best-effort side effect. If n8n is down, the report stays «received» in the owner's admin screen exactly as today. A nightly retry re-sends rows still `received` after 30 minutes.
-- **A new table, `bug_reports`, not more columns on `player_feedback`.** The two have different fields, statuses and limits, and the suggestion inbox stays clean. Old `kind='problem'` rows stay readable in the old admin tab.
-- **The agent decides and fixed automation executes.** n8n sends e-mails from fixed templates, and the agent has no close or delete tool. The GitHub token is fine-grained: one private repo, Issues read and write.
-- **Privacy:**
-  - GitHub issues hold the report text, the diagnostics and the report number only. They never hold the e-mail, user id or room code. The room code stays in Supabase and the admin screen only.
-  - The privacy text gains one line: problem reports are read by an AI service (Google Gemini) to sort them. The Play Data safety form gets the matching line, which is the owner's step.
+### 5.1 Key decisions
+1. **n8n pulls from a queue instead of Supabase pushing to n8n.**
+   - n8n calls out and nothing calls in, so it can run on the owner's PC without a public URL, a tunnel or an exposed port.
+   - When n8n is off, reports wait in the queue and nothing is lost. When it comes back, it catches up.
+   - Moving to an always-on host later changes nothing in the app or in Supabase.
+   - Claims use `for update skip locked`, so two pollers never take the same report. A claim older than 10 minutes returns to the queue. After 3 failed attempts a report goes to `needs_human`.
+2. **The report is saved before any AI runs.** Triage is a side process that can fail without losing anything.
+3. **A new `bug_reports` table**, not columns on `player_feedback`. The suggestion inbox stays clean, and the old `kind='problem'` rows are imported once, so the first GitHub backlog comes from real history.
+4. **The app ships no secret.** Only `triage_api` holds the n8n shared secret. Supabase secret `TRIAGE_API_SECRET` matches an n8n Header Auth credential, compared in constant time.
+5. **One Triage Core sub-workflow** serves every way in (the game queue, the course demo screen, the "need info" reply). The behaviour is identical and is tested once.
 
-## 4. Pieces in the game repo
+### 5.2 Data (`supabase/migrations/2026120x_bug_reports.sql`)
+- **`bug_reports`** columns:
+  - id, code (unique), user_id (nullable), device_hash, email (nullable, from the account or typed), locale;
+  - body, where_phase, frequency, mode, room_code, player_count, build, platform, os, device, net jsonb, error_tail jsonb, screenshot_path, trigger (manual, crash_banner, disconnect, purchase, low_rating);
+  - status (queued, claimed, answered, needs_human, fixed, closed), attempts, claimed_at;
+  - decision, severity, area, confidence, issue_number, issue_url, reply_text, missing_info, fixed_in_build, parent_report (for "need info" replies), created_at, answered_at.
+- **`known_issues`** (issue_number, text_ar, text_en, active) for the banner.
+- **Functions:**
+  - `submit_bug_report` checks the limits: 1 per 2 minutes and 8 a day per account-or-device, plus a daily cap of 500 over all players as a flood guard.
+  - `my_bug_reports`, `reply_bug_report`, then `claim_bug_reports`, `post_triage_result`, `support_snapshot` and `mark_issue_fixed` (service only).
+  - The admin functions.
+- **Access:** RLS on. Anon and authenticated get no direct table access, matching the house pattern.
+- **Flags in `economy_config`:**
+  - `bug_report_v2` (the sheet);
+  - `bug_triage` (the queue is processed);
+  - `bug_prompts` (the moment banners);
+  - `bug_reward` (the thank-you).
+- **Retention:** screenshots are deleted after 30 days; a report's text and diagnostics after 12 months; the report is deleted along with its account (cascade); data deletion requests cover it.
 
-### 4.1 Database (`supabase/migrations/2026120xxxxxxx_bug_reports.sql`)
-- `bug_reports` columns:
-  - id uuid, code text unique (`MM-` + 6 chars), user_id (nullable for anonymous), device_hash, email (nullable)
-  - body, where_phase, frequency, mode, room_code, build, platform, os, device, locale, error_tail jsonb, screenshot_path
-  - status (`received|triaging|known|need_info|new_bug|critical|not_bug|fixed`)
-  - decision, severity, area, issue_number, issue_url, reply_text, fixed_in_build, created_at, triaged_at
-- Access: RLS on, with no direct access for anon or authenticated. All access goes through security-definer functions:
-  - `submit_bug_report(...)` checks limits: 1 per 2 minutes, 10 a day per user or device;
-  - `my_bug_reports(p_user, p_device_hash)` returns the player's own reports;
-  - `triage_bug_report(...)` is service only;
-  - `admin_bug_reports(...)` and `admin_bug_mark_fixed(p_issue, p_build)`.
-- A flag `bug_triage_enabled` in `economy_config`, off by default.
-- Tests in `supabase/tests/bug_reports.sql`:
-  - limits;
-  - anonymous vs signed-in;
-  - a player sees only their own reports;
-  - the secret-only functions are not executable by anon or authenticated;
-  - mark-fixed reaches every linked report.
+### 5.3 Client
+- **`lib/ui/report/`:** the report sheet, the «بلاغاتي» sheet, the known-issue banner, `report_api.dart` and `diagnostics.dart`.
+- **`lib/platform/error_log.dart`:** a ring buffer of the last 50 Dart errors plus breadcrumbs (screen opened, reconnect, purchase result, voice state change). It is kept on disk across a crash, so the crash banner can attach the error that killed the last session.
+  - It is fed by the same handlers as `crash_reporting.dart`.
+  - **On web it is the only error capture there is.**
+  - On Android, each report sets the Crashlytics custom key `report_code`, so the owner can jump from a report to its crash.
+  - Fix while here: only real crashes are sent as `fatal: true`.
+- **Diagnostics** read the match controller only through a narrow, read-only `ReportContext` that exposes mode, phase name, player count and room code.
+  - A unit test asserts that no role, target or whisper text can appear in it.
+  - Device and OS come from `device_info_plus` (the only new dependency) on native, and from the user agent on web.
+- **Unclean-exit detection:** a flag is set on start and cleared on a clean pause or exit. If the flag is still set at launch, the crash banner is shown.
+- **Strings** go in both `.arb` files. Tokens come only from `design_tokens.dart`. Arabic line-height is 1.6 with text scale locked.
 
-### 4.2 Edge functions
-- `bug_report`: validates, inserts, signs a screenshot upload URL, and forwards to n8n with `EdgeRuntime.waitUntil` and a 3 s timeout. Refusals by code: `TOO_SHORT`, `RATE_LIMITED`, `BAD_REQUEST`.
-- `bug_report_triaged`: checks `X-Triage-Secret` with a constant-time compare, validates the agent's JSON against the schema, updates the row, and calls `push_owner` when the decision is `critical`.
-- `*.test.mjs` for both: good path, bad secret, n8n down, malformed agent output.
+### 5.4 Privacy and Doc 05
+- **Who receives what:**
+  - Gemini (Google) receives the report text, the diagnostics and the snapshot fields only. It never receives the e-mail, user id or screenshot.
+  - GitHub receives an English summary, the diagnostics and the report code.
+- **Policy updates:** the privacy text gains one line on AI sorting of problem reports. The Play Data safety form gets "app info and performance: crash logs, diagnostics", the owner's step in the console.
+- **Prompt-injection guards:** the report text is wrapped as data, and the agent cannot exceed one GitHub write per run (§6.4).
 
-### 4.3 Client (Flutter)
-- `lib/ui/report/`: `report_problem_sheet.dart`, `my_reports_sheet.dart`, `report_api.dart`, `diagnostics.dart`.
-- `diagnostics.dart`:
-  - build and platform come from `app_build.dart`;
-  - OS and device come from the platform channel or the web user agent (this may need `device_info_plus`, which is the only new dependency; it is a decision point, §7);
-  - the current or last match context is read from the match controller as mode, phase and room code only.
-- **In-app error log**: a ring buffer of the last 50 `FlutterError.onError` and `PlatformDispatcher.onError` entries plus key breadcrumbs (screen opened, online reconnect, purchase result). It stays in memory and on disk, leaves the device only inside a report the player sends, and has no outside crash SDK.
-- Entry points:
-  - Settings: a row of its own, under «اقترح تحسين»;
-  - profile;
-  - the generic error and offline states.
-  - The «مشكلة» tile in the suggestion sheet opens the new sheet.
-- Strings in `app_ar.arb` / `app_en.arb`. Every colour and size comes from `design_tokens.dart`. Arabic line-height is 1.6.
-- Tests:
-  - widget tests for the sheet (validation, chips, the auto block, send states) and the reports list (each status);
-  - a unit test that the diagnostics never contain a role;
-  - `flutter analyze` and `flutter test` must stay green.
+## 6. The agent
 
-### 4.4 Admin
-- A «البلاغات» tab in `owner_review_screen.dart`:
-  - filters by decision and severity;
-  - each row shows the issue link, the reply sent, the player's device and the error tail;
-  - a «اتصلحت في نسخة…» button calls `admin_bug_mark_fixed`.
+### 6.1 Decisions
+- `answered`: the FAQ, a known issue, or the player's own data answers it. Examples: «تحويلك لسه بيتراجع، أقصى مدة 72 ساعة», or «الأوضة اتقفلت لأن الهوست خرج، ودي قاعدة اللعبة». **No GitHub write.**
+- `duplicate`: one comment on the matching open issue, and its counter goes up.
+- `new_bug`: one new issue.
+- `critical`: one new issue with the critical label, plus an owner alert.
+- `need_info`: no GitHub write; the player is asked one or two precise questions.
+- `conduct`: the report is about another player's behaviour. **No GitHub write.** The reply points to the existing block and report tools (`player_safety`) and the report is passed to the owner's safety queue.
 
-## 5. Pieces in n8n (course repo)
+### 6.2 Tools (7)
+- `lookup_faq` (Sheet, later a table).
+- `known_issues`.
+- `search_open_issues` (GitHub).
+- `create_issue` (GitHub).
+- `comment_on_issue` (GitHub).
+- `lookup_team` (Sheet).
+- **`support_snapshot` (new, read-only).** It is what turns the agent from a ticket sorter into real support. From Supabase, for this report only, it returns:
+  - the player's purchases and transfers in the last 14 days with their status;
+  - coin ledger changes in the last 48 h;
+  - for a room code, the room's lifecycle events: who left or disconnected, host leaving, phase timings and server refusals by code.
+  - It returns **no roles and no other player's identity**.
+  - Because of this, most "I paid and got nothing" and "the room closed on us" reports are answered correctly and at once.
 
-- Phases 2 and 3 of the course plan are already planned: the agent, its five tools, structured output, the Switch, e-mails, the log, and an error workflow.
-- For the game they add:
-  - **header auth** on the webhook, a `Header Auth` credential with the same secret;
-  - a **callback node** (HTTP Request to `bug_report_triaged`) after the decision;
-  - **«+1» counting** on duplicates (a comment plus a reaction, or a `reports: N` line in the issue body);
-  - the agent's reply text in **Egyptian Arabic or English**, following the report's locale.
-- **Hosting.** Supabase cannot reach `localhost:5678`. Production needs n8n on a public URL, which is a decision point (§7). The course demo keeps running on the local n8n.
+### 6.3 Model and cost
+- Gemini 2.5 Flash, with Gemini 3 Flash as the fallback, at temperature 0 and at most 6 iterations.
+- Lookups run in parallel in the first step, so a run takes about 3 model calls.
+- **The free tier (about 20 requests a day per model) is enough for the course, not for players.** For launch the owner picks a paid key with a daily budget cap, set in n8n.
+- When the quota is out, reports stay queued and are retried hourly. Players see «بنراجعه» and never an error.
 
-## 6. Phases and gates (game side)
+### 6.4 Guards: code checks after the agent, because the agent is not trusted blindly
+Already seen live on 28/11: when a tool failed, the agent invented an owner e-mail. The guards below make that structurally impossible, not just discouraged by the prompt.
+- `owner_email` must exist in the team table. Otherwise it becomes the on-call address.
+- `issue_url` must match the repo and the issue number. Otherwise it is cleared and the report goes to `needs_human`.
+- A decision that requires a GitHub write (new_bug, critical, duplicate) must have its write visible in the tool log. A decision that forbids writes must have none.
+- The reply must be in the report's language and at most 400 characters. It must not promise a date, coins or a refund. A keyword check catches those, and a failure sends a neutral reply plus `needs_human`.
+- With confidence < 0.6, or any failed guard: neutral reply, `needs_human`, owner notified in the digest. A critical report is always alerted, whatever the confidence.
 
-| Phase | What | Gate |
+### 6.5 Evaluation, before players see it
+- **An eval set of 30 labelled reports:**
+  - 15 come from real `player_feedback` problem rows, anonymised;
+  - 15 are written to cover each decision, Arabic and English, injection attempts, and payment and room cases.
+- **Gate:**
+  - decision accuracy ≥ 85%;
+  - critical recall 100%;
+  - 0 invented fields;
+  - 0 GitHub writes on answered, need_info or conduct.
+- **Re-run** on any prompt, model or tool change. The results are stored with the workflow version, in the course docs and later in `docs/reviews/`.
+
+## 7. Failure modes
+
+| What fails | What the player sees | What happens |
 |---|---|---|
-| G0 | This plan and the branch | Owner OK on the plan |
-| G1 | HTML mockups: the report sheet, «بلاغاتي» with every status, the admin tab (house rule: mockups before code) | Owner OK on the mockups |
-| G2 | Migration, SQL tests, flag (off) | `node tool/test_sql_without_docker.mjs` passes, plus the new SQL test |
-| G3 | Edge functions and their tests | Edge `*.test.mjs` pass |
-| G4 | Client sheet, list, diagnostics, error log, entry points | `flutter analyze` with 0 errors and 0 warnings, `flutter test` green, emulator screenshots of each state |
-| G5 | Admin tab | Widget test and an emulator screenshot |
-| G6 | n8n: header auth, callback, +1, locale reply. Hosted n8n | End to end on staging: report → issue → reply visible in «بلاغاتي» |
-| G7 | Owner-only rollout (flag on for owner accounts), then everyone with the next update | **Owner's word** for migrations live, deploy, upload and flag flips |
+| n8n off or PC asleep | «وصلنا، بنراجعه»; the report sits in «بلاغاتي» as received | Queued; processed when n8n is back |
+| Gemini quota or outage | Same | Fallback model, then an hourly retry; `needs_human` after 3 attempts |
+| GitHub down or token expired | Same | The Error Handler e-mails the owner; the report is retried |
+| Agent output malformed or guard failed | A neutral reply | `needs_human`; the owner sees it in admin |
+| Google OAuth expired (Testing-mode apps expire tokens weekly) | Nothing | The Error Handler alerts. **Re-sign the Sheets and Gmail credentials the day before the 7/12 discussion** |
+| Flood or spam | Rate-limit message | Per-account/device and global caps; the agent is never called past the cap |
 
-The course deadline comes first: course phases 2–4 (agent, emails, tests) must be done by Wed 2/12 for the 7/12 discussion. G1 can run in parallel with them, because the mockups only need the owner's eyes.
+## 8. Build phases for the game (each ends at a gate; next phase only on the owner's word)
 
-## 7. Decisions for the owner
+| Phase | What | Gate (evidence) |
+|---|---|---|
+| G0 | This plan v2 on the branch | Owner OK |
+| G1 | HTML mockups: the report sheet (empty, filled, sending, error, rate-limited), «بلاغاتي» with every status and the need-info reply, the 4 moment banners, the known-issue banner, the admin tab | Owner OK on the mockups |
+| G2 | Migration: tables, functions, flags, limits, import of old problem rows | `node tool/test_sql_without_docker.mjs` passes, plus `supabase/tests/bug_reports.sql` (limits, anon vs account, own rows only, service-only functions, claim with skip-locked, mark-fixed reaching linked reports, retention) |
+| G3 | Edge `bug_report` and `triage_api` | Their `*.test.mjs` pass: good path, bad secret, bad payload, double claim, retry after expiry |
+| G4 | Error log, `ReportContext`, diagnostics, unclean-exit flag, Crashlytics `report_code` and the fatal fix | Unit tests (including no role in diagnostics) plus `flutter analyze` clean |
+| G5 | The report sheet, «بلاغاتي», banners, entry points, strings | Widget tests per state, `flutter test` green, emulator screenshots of each state in Arabic and English, and the leakage suite still green |
+| G6 | Admin tab | Widget test plus a screenshot |
+| G7 | n8n production workflows: Queue Poller, Triage Core with guards, GitHub Fixed, Weekly Digest, Error Handler, and the 7 tools | Eval gate (§6.5) plus an end-to-end run on the local Supabase: report → issue → answer in «بلاغاتي» → mark fixed → «اتصلحت» |
+| G8 | Owner-only rollout: flags on for the owner's accounts on the live project for a week of real use | **Owner's word** for migrations live and edge deploys; the digest is read together |
+| G9 | Everyone, with the next update | **Owner's word** for build, upload and the flag flip, then a 4-week metric review (§1) |
 
-1. **Where n8n runs for real players:**
-   - a small always-on host (VPS or n8n Cloud);
-   - the owner's PC through a Cloudflare tunnel (only while the PC is on);
-   - or keep triage for the course demo only, so the game gets v2 reporting and the owner reads reports in admin.
-2. **Gemini quota.** The free tier is about 20 requests per model per day. That is enough for a soft launch, but real volume needs a paid key or a cheaper model.
-3. **`device_info_plus`** as a new dependency, against user-agent parsing only.
-4. **The screenshot attachment**: in v1 or later. It costs storage (a private bucket, deleted after 30 days).
-5. **Reply by e-mail too**, or only inside the game.
+## 9. What the owner decides
+
+1. **Where n8n runs for players:** the owner's PC, which works with the pull model but stalls while it is off, or an always-on host such as a small VPS or n8n Cloud.
+2. **Gemini:** a paid key with a daily budget cap, or the free tier with a soft launch only.
+3. **The thank-you for confirmed fixed bugs:** badge only, badge plus a small coin gift, or none.
+4. **The moment banners:** all four, or only crash and purchase.
+5. **Screenshots in v1**, or later.
+6. **`device_info_plus`** as the one new dependency.
+
+## 10. How the course project uses this (deadline Mon 7/12)
+
+The course shows the n8n half working on its own demo screen and its own Sheet and repo. The game half comes later with no rush. The course phases are updated to build the same production design:
+
+| Course phase | Now |
+|---|---|
+| 2 (done 28/11) | Agent + 5 tools + structured output; live new_bug and duplicate verified |
+| 3 | Split into a **Triage Core** sub-workflow plus the code **guards** (§6.4), the Switch on decision, e-mails, the Reports Log, and the **Error Handler** |
+| 4 | **Eval set** of 20+ cases with the accuracy table (the course's "test cases", stronger), plus screenshots |
+| 5 | **GitHub Fixed** loop and **Weekly Digest** (schedule trigger), docs and JSON without credentials |
+| 6 | Slides and a demo script: the business case uses this plan's §1–§2 and the architecture uses §5 |
+| 7 | Discussion. Re-sign the Google credentials on 6/12 |
+
+The game's tools (`support_snapshot`, the queue) are shown in the course docs as the "production path", designed but not live. That is honest for the discussion and keeps game secrets out of the course.
+
+## 11. Risks
+
+- **Agent wrong on a payment case.** Mitigated: payment answers come only from `support_snapshot` data, and the guards forbid promises. A critical payment report always alerts the owner.
+- **Players see AI answers as cold.** Mitigated: short Egyptian Arabic, no robotic phrasing, and the owner can reply personally from admin.
+- **Leakage.** Mitigated: `ReportContext` is narrow and tested, there are no screenshots in a match, and the leakage suite runs at G5.
+- **Scope creep before the course deadline.** Mitigated: G1+ starts only on the owner's word, and the course phases do not depend on game code.
+
+## 12. Changes from v1
+
+- Corrected v1's claim of "no crash reporting": Crashlytics exists on Android, but it marks all errors as fatal and does not exist on web.
+- Push to n8n became **pull from a queue**, so the PC needs no public URL and loses nothing when off.
+- Added the **moment banners**, **known-issue banner**, **need-info reply thread**, **fix loop with an optional thank-you**, and **weekly digest**.
+- Added the **`support_snapshot` tool** (payments and room events) and the **`conduct`** decision.
+- Added **code guards** (from the invented-e-mail incident), a **confidence → human** path, and an **eval gate**.
+- Added **success metrics** with a kill switch, a failure-mode table and retention rules.
