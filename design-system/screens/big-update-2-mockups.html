@@ -69,7 +69,7 @@ section>p.why{color:var(--pagemuted);font-size:14px;margin-bottom:16px;max-width
 .field{background:var(--overlay);border:1px solid var(--line);border-radius:10px;padding:10px;color:var(--muted);font-size:14px;min-height:64px}
 .res{display:flex;flex-direction:column;gap:6px;opacity:.5}
 .res .win{font-family:Cairo;font-weight:800;font-size:22px;text-align:center}
-.list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;overflow:hidden;flex-shrink:0}
 .item{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:var(--raised);border-bottom:1px solid var(--line);font-family:Cairo;font-weight:700;font-size:15px}
 .item:last-child{border-bottom:0}
 .item small{font-family:"IBM Plex Sans Arabic";font-weight:400;color:var(--muted);font-size:12px}
@@ -110,6 +110,7 @@ section>p.why{color:var(--pagemuted);font-size:14px;margin-bottom:16px;max-width
 .seat.out{color:var(--silver);opacity:.5}
 .seat.talk{border-color:var(--bone);box-shadow:0 0 0 2px rgba(194,189,178,.25)}
 .screen.dim{opacity:.35}
+.screen.tight{padding:12px 14px;gap:8px}
 .sheet.tall{max-height:92%;overflow:hidden}
 .way{position:relative;border:1px solid var(--line);background:var(--overlay);border-radius:14px;padding:10px 12px}
 .way b{font-family:Cairo;font-weight:800;font-size:16px;display:block}
@@ -157,7 +158,8 @@ section>p.why{color:var(--pagemuted);font-size:14px;margin-bottom:16px;max-width
 .endcard>small{color:var(--muted);font-family:Cairo;font-weight:700;font-size:12px}
 .endcard .win{font-family:Cairo;font-weight:800;font-size:30px}
 .endcard .roles{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%}
-.endcard .roles span{border:1px solid var(--line);border-radius:10px;padding:5px;font-size:12px;color:var(--muted);display:flex;flex-direction:column}
+.endcard .roles>span{border:1px solid var(--line);border-radius:10px;padding:5px;font-size:12px;color:var(--muted);display:flex;flex-direction:row;align-items:center;gap:8px;text-align:right;min-width:0}
+.endcard .roles .tx{display:flex;flex-direction:column;min-width:0}
 .endcard .roles b{font-family:Cairo;font-size:14px;color:var(--bone)}
 .tab{max-width:860px;aspect-ratio:16/10;margin:0 0 20px;background:var(--ground);color:var(--bone);border:1px solid var(--line);border-radius:26px;display:grid;grid-template-columns:1fr 1.3fr;gap:24px;padding:28px}
 .tl{display:flex;flex-direction:column;gap:14px;justify-content:center}
@@ -165,6 +167,45 @@ section>p.why{color:var(--pagemuted);font-size:14px;margin-bottom:16px;max-width
 .seats.wide4{width:100%}
 .seats.wide4 .seat{min-height:84px;font-size:clamp(11px,1.5vw,15px);padding:10px 2px 6px}
 @media (max-width:700px){.tab{grid-template-columns:1fr;aspect-ratio:auto}}
+/* art: thumbs, placeholders, scrims */
+.th{width:40px;height:56px;flex:0 0 40px;border-radius:6px;border:1px solid var(--line);object-fit:cover;display:block;background:linear-gradient(170deg,#2a2a2a,#0f0f0f)}
+.th.s{width:24px;height:34px;flex:0 0 24px;border-radius:4px}
+.rn{display:flex;align-items:center;gap:10px;min-width:0}
+.item.r{padding:3px 12px}
+.av{width:32px;height:32px;flex:0 0 32px;border-radius:50%;border:1px solid var(--line);background:linear-gradient(170deg,#2a2a2a,#0f0f0f);display:flex;align-items:center;justify-content:center;font-family:Cairo;font-weight:700;font-size:14px;color:var(--muted)}
+.who{display:flex;align-items:center;gap:10px;min-width:0}
+.hostcard.img{background:linear-gradient(rgba(10,10,10,.6),rgba(10,10,10,.84)),url(../../assets/images/offline/bg_table_offline.webp) center/cover;color:var(--bone);border:1px solid var(--line)}
+.hostcard.img small{color:var(--bone)}
+img.art{display:block;object-fit:cover}
+.art.ph{position:relative;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px}
+.ph em,.fc em{font-style:normal;font-family:Cairo;font-weight:700;font-size:10px;line-height:1.6;color:var(--muted);background:rgba(0,0,0,.6);border-radius:5px;padding:0 5px;white-space:nowrap}
+.sheet.compact{max-height:62%;gap:10px;padding:12px 16px 14px;overflow:hidden}
+.art.md{width:76px;height:108px;flex:0 0 76px;box-shadow:0 8px 20px rgba(0,0,0,.5)}
+.rinfo{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
+.sheet.compact .rules-list{font-size:13px;margin-right:16px;gap:2px}
+.mode.pic{background:linear-gradient(rgba(15,15,15,.74),rgba(15,15,15,.88)),url(../../assets/images/card_face_silencer.webp) center 22%/cover}
+.mode.pic.all{background:linear-gradient(rgba(15,15,15,.7),rgba(15,15,15,.86)),url(../../assets/images/offline/bg_roles_fan.webp) center/cover}
+.seat.cs{padding:0;min-height:0;aspect-ratio:2/3;display:block;border-radius:10px;background:var(--ground) url(../../assets/images/offline/emblem_back.webp) center 34%/70% no-repeat}
+.seat.cs i{color:var(--bone);text-shadow:0 1px 3px #000;top:4px}
+.seat.cs .nm{position:absolute;left:3px;right:3px;bottom:4px;height:20px;line-height:20px;padding:0 4px;background:url(../../assets/images/offline/plate_name.webp) center/100% 100% no-repeat;color:var(--ink);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
+.seat.cs.free{background:linear-gradient(rgba(10,10,10,.5),rgba(10,10,10,.5)),url(../../assets/images/offline/card_seat_empty.webp) center/cover}
+.seat.cs.free .nm{background:rgba(10,10,10,.72);color:var(--muted);border-radius:6px}
+.seats.wide4 .seat.cs{min-height:0}
+.seats.wide4 .seat.cs .nm{font-size:clamp(11px,1.5vw,14px);height:clamp(20px,2.4vw,26px);line-height:clamp(20px,2.4vw,26px)}
+.screen.fanbg{background:linear-gradient(rgba(10,10,10,.4),rgba(10,10,10,.82)),url(../../assets/images/offline/bg_roles_fan.webp) center/cover;padding:0;gap:0;justify-content:flex-end;overflow:hidden}
+.fanwrap{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
+.fan{position:relative;width:300px;height:180px}
+.fc{position:absolute;top:16px;width:96px;height:144px;border-radius:12px;border:1px solid var(--line);background:linear-gradient(170deg,#2a2a2a,#0f0f0f);box-shadow:0 10px 24px rgba(0,0,0,.6);transform-origin:50% 100%;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;padding:8px 0}
+.fc>*{width:56px;text-align:center}
+.fc b{font-family:Cairo;font-weight:800;font-size:14px;color:var(--bone)}
+.fc.c0{right:18px;transform:rotate(5deg);z-index:1}
+.fc.c1{right:74px;transform:rotate(1.7deg);z-index:2}
+.fc.c2{right:130px;transform:rotate(-1.7deg);z-index:3}
+.fc.c3{right:186px;transform:rotate(-5deg);z-index:4}
+.fc.c3>*{width:100%}
+.dl{margin:0 12px 14px;background:rgba(15,15,15,.84);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.dl div{display:flex;gap:8px;align-items:baseline;font-size:12px;color:var(--muted)}
+.dl b{font-family:Cairo;font-weight:800;font-size:14px;color:var(--bone);flex:0 0 48px}
 </style>
 </head>
 <body>
@@ -182,14 +223,14 @@ section>p.why{color:var(--pagemuted);font-size:14px;margin-bottom:16px;max-width
 <p class="why">«اعمل أوضة» لمسة واحدة. تحتها صحابك اللي فاتحين دلوقتي وكل واحد فين. اللعب مع ناس متعرفهمش تحت. لو مفيش حد من صحابك، بنوريك أقرب أوضة فيها ناس.</p>
 <div class="row">
  <div class="col"><span class="tag rec">صحابك فاتحين</span>
-  <div class="phone"><div class="screen">
+  <div class="phone"><div class="screen tight">
    <div class="top"><span>‹</span><span class="title s">أونلاين</span><span class="corner"><span></span></span></div>
-   <div class="hostcard"><span class="crown">♛</span><div><b>اعمل أوضة</b><small>أوضتك، وانت اللي بتختار طريقة اللعب</small></div></div>
+   <div class="hostcard img"><span class="crown">♛</span><div><b>اعمل أوضة</b><small>أوضتك، وانت اللي بتختار طريقة اللعب</small></div></div>
    <div class="sec"><span>صحابك أونلاين دلوقتي</span><span class="chip o">3</span></div>
    <div class="list">
-    <div class="item"><span>سارة<br><small>في أوضة · 5 من 8</small></span><span class="mini">ادخل</span></div>
-    <div class="item"><span>كريم<br><small>متاح</small></span><span class="mini o">اعزمه</span></div>
-    <div class="item"><span>نور<br><small>في ماتش</small></span><span class="mini off">بيلعب</span></div>
+    <div class="item"><span class="who"><i class="av" aria-hidden="true">س</i><span>سارة<br><small>في أوضة · 5 من 8</small></span></span><span class="mini">ادخل</span></div>
+    <div class="item"><span class="who"><i class="av" aria-hidden="true">ك</i><span>كريم<br><small>متاح</small></span></span><span class="mini o">اعزمه</span></div>
+    <div class="item"><span class="who"><i class="av" aria-hidden="true">ن</i><span>نور<br><small>في ماتش</small></span></span><span class="mini off">بيلعب</span></div>
    </div>
    <div class="sec"><span>مع ناس متعرفهمش</span></div>
    <div class="btn sec2">العب مع أي حد<small class="inl">7 بيدوروا دلوقتي</small></div>
@@ -199,7 +240,7 @@ section>p.why{color:var(--pagemuted);font-size:14px;margin-bottom:16px;max-width
  <div class="col"><span class="tag">مفيش صحاب فاتحين</span>
   <div class="phone"><div class="screen">
    <div class="top"><span>‹</span><span class="title s">أونلاين</span><span class="corner"><span></span></span></div>
-   <div class="hostcard"><span class="crown">♛</span><div><b>اعمل أوضة</b><small>أوضتك، وانت اللي بتختار طريقة اللعب</small></div></div>
+   <div class="hostcard img"><span class="crown">♛</span><div><b>اعمل أوضة</b><small>أوضتك، وانت اللي بتختار طريقة اللعب</small></div></div>
    <div class="empty"><div class="head">صحابك مش فاتحين دلوقتي</div>
     <div class="item flat"><span>أوضة مها<br><small>كلاسيكية · 6 من 8</small></span><span class="mini">ادخل</span></div>
     <span class="sub">أقرب أوضة فيها ناس</span></div>
@@ -222,7 +263,7 @@ section>p.why{color:var(--pagemuted);font-size:14px;margin-bottom:16px;max-width
    <div class="top"><span>‹</span><span class="title s"><span class="crown sm">♛</span> أوضة إياد</span><span class="chip o">K7Q2MX</span></div>
    <div class="rules"><div><b>كلاسيكية</b><small>8 لاعبين · نقاش 5 دقايق · الأدوار: دكتور، محقق، الحارس</small></div><span class="mini o">غيّر</span></div>
    <div class="seats">
-    <div class="seat host"><i>♛</i>إياد</div><div class="seat">سارة</div><div class="seat">كريم</div><div class="seat">مها</div><div class="seat">عبدالرحمن محمد</div><div class="seat free">فاضي</div><div class="seat free">فاضي</div><div class="seat free">فاضي</div>
+    <div class="seat cs host"><i>♛</i><span class="nm">إياد</span></div><div class="seat cs"><span class="nm">سارة</span></div><div class="seat cs"><span class="nm">كريم</span></div><div class="seat cs"><span class="nm">مها</span></div><div class="seat cs"><span class="nm">عبدالرحمن محمد</span></div><div class="seat cs free"><span class="nm">فاضي</span></div><div class="seat cs free"><span class="nm">فاضي</span></div><div class="seat cs free"><span class="nm">فاضي</span></div>
    </div>
    <div class="sub c">5 من 8 · ناقص 3</div>
    <div class="btn">ابعت اللينك</div>
@@ -234,7 +275,7 @@ section>p.why{color:var(--pagemuted);font-size:14px;margin-bottom:16px;max-width
    <div class="top"><span>‹</span><span class="title s"><span class="crown sm">♛</span> أوضة إياد</span><span class="chip o">K7Q2MX</span></div>
    <div class="rules"><div><b>كلاسيكية</b><small>8 لاعبين · نقاش 5 دقايق · الأدوار: دكتور، محقق، الحارس</small></div></div>
    <div class="seats">
-    <div class="seat host"><i>♛</i>إياد</div><div class="seat">سارة</div><div class="seat">كريم</div><div class="seat">مها</div><div class="seat me">إنت</div><div class="seat free">فاضي</div><div class="seat free">فاضي</div><div class="seat free">فاضي</div>
+    <div class="seat cs host"><i>♛</i><span class="nm">إياد</span></div><div class="seat cs"><span class="nm">سارة</span></div><div class="seat cs"><span class="nm">كريم</span></div><div class="seat cs"><span class="nm">مها</span></div><div class="seat cs me"><span class="nm">إنت</span></div><div class="seat cs free"><span class="nm">فاضي</span></div><div class="seat cs free"><span class="nm">فاضي</span></div><div class="seat cs free"><span class="nm">فاضي</span></div>
    </div>
    <div class="sub c">مستنيين إياد يبدأ</div>
    <div class="btn">ابعت اللينك</div>
@@ -277,20 +318,20 @@ section>p.why{color:var(--pagemuted);font-size:14px;margin-bottom:16px;max-width
    <div class="sheet tall"><div class="grab"></div>
     <div class="title s">براحتك</div>
     <div class="list">
-     <div class="item"><span>المافيا</span><span class="step2">− 2 +</span></div>
+     <div class="item r"><span class="rn"><img class="th" src="../../assets/images/card_face_mafia.webp" alt=""><span>المافيا</span></span><span class="step2">− 2 +</span></div>
      <div class="item"><span>النقاش</span><span class="seg"><i>3</i><i class="on">5</i><i>7</i> دقايق</span></div>
      <div class="item"><span>الكلمة</span><span class="seg"><i>30</i><i class="on">45</i><i>60</i> ثانية</span></div>
-     <div class="item"><span>الدكتور</span><span class="tog on"></span></div>
-     <div class="item"><span>الحارس<br><small>من 6</small></span><span class="tog on"></span></div>
-     <div class="item"><span>التُّربي<br><small>من 6</small></span><span class="tog"></span></div>
-     <div class="item"><span>الشيخ<br><small>من 6</small></span><span class="tog"></span></div>
+     <div class="item r"><span class="rn"><img class="th" src="../../assets/images/card_face_doctor.webp" alt=""><span>الدكتور</span></span><span class="tog on"></span></div>
+     <div class="item r"><span class="rn"><span class="th" aria-hidden="true"></span><span>الحارس<br><small>من 6</small></span></span><span class="tog on"></span></div>
+     <div class="item r"><span class="rn"><span class="th" aria-hidden="true"></span><span>التُّربي<br><small>من 6</small></span></span><span class="tog"></span></div>
+     <div class="item r"><span class="rn"><img class="th" src="../../assets/images/card_face_elder.webp" alt=""><span>الشيخ<br><small>من 6</small></span></span><span class="tog"></span></div>
     </div>
     <div class="btn">تمام</div>
    </div>
   </div>
  </div>
 </div>
-<ul class="notes"><li>«براحتك» بتظهر دايمًا في أوض الصحاب. الأوض العامة والطابور بالتلات طرق الجاهزة بس (D9).</li><li>«قاسية» بتبان من 8 لاعبين. أي دور قبل الحد الأدنى بتاعه بيبقى مطفي ومكتوب جنبه «من 6».</li><li>الأوفلاين لحد 30 لاعب، والأونلاين لحد 15 (D10).</li></ul>
+<ul class="notes"><li>«براحتك» بتظهر دايمًا في أوض الصحاب. الأوض العامة والطابور بالتلات طرق الجاهزة بس (D9).</li><li>«قاسية» بتبان من 8 لاعبين. أي دور قبل الحد الأدنى بتاعه بيبقى مطفي ومكتوب جنبه «من 6».</li><li>الأوفلاين لحد 30 لاعب، والأونلاين لحد 15 (D10).</li><li>لمسة على أي دور بتفتح شرحه في شيت صغير فوق نفس الشاشة، من غير ما تخرج منها.</li></ul>
 </section>
 
 <!-- M4 -->
@@ -303,7 +344,7 @@ section>p.why{color:var(--pagemuted);font-size:14px;margin-bottom:16px;max-width
    <div class="top"><span class="corner"><span></span></span><span class="title s">سيد المافيا</span><span class="corner"><span></span></span></div>
    <div class="sahra">
     <div class="sline"><span class="dot"></span><b>السهرة شغالة</b><small>لحد 12</small></div>
-    <div class="mode"><small>طريقة الليلة</small><b>الظلال</b><span>XP ×2 · كل أدوار المتجر مفتوحة</span></div>
+    <div class="mode pic"><small>طريقة الليلة</small><b>الظلال</b><span>XP ×2 · كل أدوار المتجر مفتوحة</span></div>
     <div class="stamps"><i class="on">الظلال</i><i>القاسية</i><i>كل الأدوار</i><i>الهمس المكشوف</i></div>
     <div class="btn">العب السهرة</div>
    </div>
@@ -315,7 +356,7 @@ section>p.why{color:var(--pagemuted);font-size:14px;margin-bottom:16px;max-width
    <div class="top"><span class="corner"><span></span></span><span class="title s">سيد المافيا</span><span class="corner"><span></span></span></div>
    <div class="sahra thu">
     <div class="sline"><span class="dot"></span><b>سهرة الخميس</b><small>لحد 12</small></div>
-    <div class="mode"><small>طريقة الليلة</small><b>كل الأدوار</b><span>XP ×3 · كل أدوار المتجر مفتوحة</span></div>
+    <div class="mode pic all"><small>طريقة الليلة</small><b>كل الأدوار</b><span>XP ×3 · كل أدوار المتجر مفتوحة</span></div>
     <div class="stamps"><i class="on">الظلال</i><i class="on">القاسية</i><i>كل الأدوار</i><i>الهمس المكشوف</i></div>
     <div class="btn">العب السهرة</div>
    </div>
@@ -343,43 +384,85 @@ section>p.why{color:var(--pagemuted);font-size:14px;margin-bottom:16px;max-width
 <p class="why">أربع أدوار. الحارس والتُّربي ببلاش. المهرج والعرّاب في المتجر بـ 3,000، وببلاش أونلاين وقت السهرة. كل دور ليه حد أدنى للعدد. الكروت الحقيقية Codex هيرسمها بستايلنا بعد ما توافق على القواعد.</p>
 <div class="row">
  <div class="col"><span class="tag rec">صف الأدوار في التجهيز</span>
-  <div class="phone"><div class="screen">
+  <div class="phone"><div class="screen tight">
    <div class="top"><span>‹</span><span class="title s">الأدوار</span><span class="corner"></span></div>
    <div class="sub">9 لاعبين</div>
    <div class="list">
-    <div class="item"><span>المافيا</span><span class="step2">− 2 +</span></div>
-    <div class="item"><span>الدكتور</span><span class="tog on"></span></div>
-    <div class="item"><span>المحقق</span><span class="tog on"></span></div>
-    <div class="item"><span>الحارس<br><small>من 6</small></span><span class="tog on"></span></div>
-    <div class="item"><span>التُّربي<br><small>من 6</small></span><span class="tog"></span></div>
-    <div class="item"><span>المهرج<br><small>من 7 · مع المافيا</small></span><span class="tog"></span></div>
-    <div class="item"><span>العرّاب<br><small>من 8 · مع المافيا</small></span><span class="pill">3,000</span></div>
+    <div class="item r"><span class="rn"><img class="th" src="../../assets/images/card_face_mafia.webp" alt=""><span>المافيا</span></span><span class="step2">− 2 +</span></div>
+    <div class="item r"><span class="rn"><img class="th" src="../../assets/images/card_face_doctor.webp" alt=""><span>الدكتور</span></span><span class="tog on"></span></div>
+    <div class="item r"><span class="rn"><img class="th" src="../../assets/images/card_face_detective.webp" alt=""><span>المحقق</span></span><span class="tog on"></span></div>
+    <div class="item r"><span class="rn"><span class="th" aria-hidden="true"></span><span>الحارس<br><small>من 6</small></span></span><span class="tog on"></span></div>
+    <div class="item r"><span class="rn"><span class="th" aria-hidden="true"></span><span>التُّربي<br><small>من 6</small></span></span><span class="tog"></span></div>
+    <div class="item r"><span class="rn"><span class="th" aria-hidden="true"></span><span>المهرج<br><small>من 7 · مع المافيا</small></span></span><span class="tog"></span></div>
+    <div class="item r"><span class="rn"><span class="th" aria-hidden="true"></span><span>العرّاب<br><small>من 8 · مع المافيا</small></span></span><span class="pill">3,000</span></div>
    </div>
    <div class="btn">كمّل</div>
   </div></div>
  </div>
  <div class="col"><span class="tag">شيت المهرج</span>
-  <div class="phone"><div class="screen dim"><div class="title s">الأدوار</div></div>
-   <div class="scrim"></div>
-   <div class="sheet tall"><div class="grab"></div>
-    <div class="rolehead"><div class="art sm"></div><div><div class="title s">المهرج</div><span class="chip o">مع المافيا</span></div></div>
+  <div class="phone"><div class="screen tight">
+   <div class="top"><span>‹</span><span class="title s">الأدوار</span><span class="corner"></span></div>
+   <div class="sub">9 لاعبين</div>
+   <div class="list">
+    <div class="item r"><span class="rn"><img class="th" src="../../assets/images/card_face_mafia.webp" alt=""><span>المافيا</span></span><span class="step2">− 2 +</span></div>
+    <div class="item r"><span class="rn"><img class="th" src="../../assets/images/card_face_doctor.webp" alt=""><span>الدكتور</span></span><span class="tog on"></span></div>
+    <div class="item r"><span class="rn"><img class="th" src="../../assets/images/card_face_detective.webp" alt=""><span>المحقق</span></span><span class="tog on"></span></div>
+    <div class="item r"><span class="rn"><span class="th" aria-hidden="true"></span><span>الحارس<br><small>من 6</small></span></span><span class="tog on"></span></div>
+    <div class="item r"><span class="rn"><span class="th" aria-hidden="true"></span><span>التُّربي<br><small>من 6</small></span></span><span class="tog"></span></div>
+    <div class="item r"><span class="rn"><span class="th" aria-hidden="true"></span><span>المهرج<br><small>من 7 · مع المافيا</small></span></span><span class="tog"></span></div>
+    <div class="item r"><span class="rn"><span class="th" aria-hidden="true"></span><span>العرّاب<br><small>من 8 · مع المافيا</small></span></span><span class="pill">3,000</span></div>
+   </div>
+   <div class="btn">كمّل</div>
+  </div>
+   <div class="scrim" aria-hidden="true"></div>
+   <div class="sheet compact" role="dialog" aria-label="شرح المهرج"><div class="grab"></div>
+    <div class="rolehead"><div class="art md ph" role="img" aria-label="مكان كارت المهرج"><em>الصورة جاية</em></div><div class="rinfo"><div class="title s">المهرج</div><span class="chip o">مع المافيا</span><span class="sub">من 7 لاعبين</span></div></div>
     <ul class="rules-list"><li>المافيا عارفينه وهو عارفهم.</li><li>مبيقتلش. بالليل بيشوف المافيا اختاروا مين.</li><li>لو البلد طلّعته بالتصويت، المافيا تكسب على طول.</li><li>لو مات بالليل أو بالقناص، بيخرج عادي.</li></ul>
     <div class="btn">تمام</div>
    </div>
   </div>
  </div>
+ <div class="col"><span class="tag">شيت الدكتور (دور ليه كارت)</span>
+  <div class="phone"><div class="screen tight">
+   <div class="top"><span>‹</span><span class="title s">الأدوار</span><span class="corner"></span></div>
+   <div class="sub">9 لاعبين</div>
+   <div class="list">
+    <div class="item r"><span class="rn"><img class="th" src="../../assets/images/card_face_mafia.webp" alt=""><span>المافيا</span></span><span class="step2">− 2 +</span></div>
+    <div class="item r"><span class="rn"><img class="th" src="../../assets/images/card_face_doctor.webp" alt=""><span>الدكتور</span></span><span class="tog on"></span></div>
+    <div class="item r"><span class="rn"><img class="th" src="../../assets/images/card_face_detective.webp" alt=""><span>المحقق</span></span><span class="tog on"></span></div>
+    <div class="item r"><span class="rn"><span class="th" aria-hidden="true"></span><span>الحارس<br><small>من 6</small></span></span><span class="tog on"></span></div>
+    <div class="item r"><span class="rn"><span class="th" aria-hidden="true"></span><span>التُّربي<br><small>من 6</small></span></span><span class="tog"></span></div>
+    <div class="item r"><span class="rn"><span class="th" aria-hidden="true"></span><span>المهرج<br><small>من 7 · مع المافيا</small></span></span><span class="tog"></span></div>
+    <div class="item r"><span class="rn"><span class="th" aria-hidden="true"></span><span>العرّاب<br><small>من 8 · مع المافيا</small></span></span><span class="pill">3,000</span></div>
+   </div>
+   <div class="btn">كمّل</div>
+  </div>
+   <div class="scrim" aria-hidden="true"></div>
+   <div class="sheet compact" role="dialog" aria-label="شرح الدكتور"><div class="grab"></div>
+    <div class="rolehead"><img class="art md" src="../../assets/images/card_face_doctor.webp" alt="كارت الدكتور"><div class="rinfo"><div class="title s">الدكتور</div><span class="chip o">مع الشعب</span></div></div>
+    <ul class="rules-list"><li>بينقذ واحد كل ليلة.</li><li>مينفعش يحمي نفس الشخص مرتين ورا بعض.</li><li>يقدر يحمي نفسه مرة واحدة.</li></ul>
+    <div class="btn">تمام</div>
+   </div>
+  </div>
+ </div>
  <div class="col"><span class="tag">الكروت الأربعة</span>
-  <div class="phone"><div class="screen">
-   <div class="cards4">
-    <div><div class="art sm"></div><b>الحارس</b><small>بيموت بدل اللي بيحرسه</small></div>
-    <div><div class="art sm"></div><b>التُّربي</b><small>بيعرف دور واحد ميت</small></div>
-    <div><div class="art sm"></div><b>المهرج</b><small>لو اتصوّت عليه المافيا تكسب</small></div>
-    <div><div class="art sm"></div><b>العرّاب</b><small>المحقق بيشوفه مواطن أول مرة</small></div>
+  <div class="phone"><div class="screen fanbg">
+   <div class="fanwrap"><div class="fan">
+    <div class="fc c0"><em>الصورة جاية</em><b>الحارس</b></div>
+    <div class="fc c1"><em>الصورة جاية</em><b>التُّربي</b></div>
+    <div class="fc c2"><em>الصورة جاية</em><b>المهرج</b></div>
+    <div class="fc c3"><em>الصورة جاية</em><b>العرّاب</b></div>
+   </div></div>
+   <div class="dl">
+    <div><b>الحارس</b><span>بيموت بدل اللي بيحرسه</span></div>
+    <div><b>التُّربي</b><span>بيعرف دور واحد ميت</span></div>
+    <div><b>المهرج</b><span>لو اتصوّت عليه المافيا تكسب</span></div>
+    <div><b>العرّاب</b><span>المحقق بيشوفه مواطن أول مرة</span></div>
    </div>
   </div></div>
  </div>
 </div>
-<ul class="notes"><li>شاشة الليل لكل الأدوار الجديدة بنفس شكل وتوقيت باقي الأدوار (Doc 05). لما التُّربي يبقى في الماتش، شبكة الليل عند الكل بتعرض اللي ماتوا كمان، باهتين، فمحدش شاشته تختلف.</li><li>القواعد كلها في <code>docs/specs/19-new-roles.md</code>.</li></ul>
+<ul class="notes"><li>لمسة على أي دور بتفتح شرحه في شيت صغير فوق نفس الشاشة، من غير ما تخرج منها.</li><li>شاشة الليل لكل الأدوار الجديدة بنفس شكل وتوقيت باقي الأدوار (Doc 05). لما التُّربي يبقى في الماتش، شبكة الليل عند الكل بتعرض اللي ماتوا كمان، باهتين، فمحدش شاشته تختلف.</li><li>القواعد كلها في <code>docs/specs/19-new-roles.md</code>.</li></ul>
 </section>
 
 <!-- M6 -->
@@ -419,7 +502,7 @@ section>p.why{color:var(--pagemuted);font-size:14px;margin-bottom:16px;max-width
     <div class="win">الشعب كسب</div>
     <div class="sub">9 لاعبين · 3 ليالي · كلاسيكية</div>
     <div class="roles">
-     <span><b>سارة</b>محقق</span><span><b>إياد</b>مافيا</span><span><b>كريم</b>دكتور</span><span><b>مها</b>الحارس</span><span><b>نور</b>مافيا</span><span><b>عمر</b>مواطن</span>
+     <span><img class="th s" src="../../assets/images/card_face_detective.webp" alt=""><span class="tx"><b>سارة</b>محقق</span></span><span><img class="th s" src="../../assets/images/card_face_mafia.webp" alt=""><span class="tx"><b>إياد</b>مافيا</span></span><span><img class="th s" src="../../assets/images/card_face_doctor.webp" alt=""><span class="tx"><b>كريم</b>دكتور</span></span><span><span class="th s" aria-hidden="true"></span><span class="tx"><b>مها</b>الحارس</span></span><span><img class="th s" src="../../assets/images/card_face_mafia.webp" alt=""><span class="tx"><b>نور</b>مافيا</span></span><span><img class="th s" src="../../assets/images/card_face_citizen.webp" alt=""><span class="tx"><b>عمر</b>مواطن</span></span>
     </div>
     <small>saidalmafia.app</small>
    </div>
@@ -433,7 +516,7 @@ section>p.why{color:var(--pagemuted);font-size:14px;margin-bottom:16px;max-width
     <div class="win">المافيا كسبت</div>
     <div class="sub">المهرج خرج بالتصويت</div>
     <div class="roles">
-     <span><b>كريم</b>المهرج</span><span><b>إياد</b>العرّاب</span><span><b>سارة</b>محقق</span><span><b>مها</b>دكتور</span>
+     <span><span class="th s" aria-hidden="true"></span><span class="tx"><b>كريم</b>المهرج</span></span><span><span class="th s" aria-hidden="true"></span><span class="tx"><b>إياد</b>العرّاب</span></span><span><img class="th s" src="../../assets/images/card_face_detective.webp" alt=""><span class="tx"><b>سارة</b>محقق</span></span><span><img class="th s" src="../../assets/images/card_face_doctor.webp" alt=""><span class="tx"><b>مها</b>دكتور</span></span>
     </div>
     <small>saidalmafia.app</small>
    </div>
@@ -453,7 +536,7 @@ section>p.why{color:var(--pagemuted);font-size:14px;margin-bottom:16px;max-width
   <div class="btn">ابعت اللينك</div><div class="btn sec2">ابدأ دلوقتي</div>
  </div><div class="tr">
   <div class="seats wide4">
-   <div class="seat host"><i>♛</i>إياد</div><div class="seat">سارة</div><div class="seat">كريم</div><div class="seat">مها</div><div class="seat">عبدالرحمن محمد</div><div class="seat free">فاضي</div><div class="seat free">فاضي</div><div class="seat free">فاضي</div>
+   <div class="seat cs host"><i>♛</i><span class="nm">إياد</span></div><div class="seat cs"><span class="nm">سارة</span></div><div class="seat cs"><span class="nm">كريم</span></div><div class="seat cs"><span class="nm">مها</span></div><div class="seat cs"><span class="nm">عبدالرحمن محمد</span></div><div class="seat cs free"><span class="nm">فاضي</span></div><div class="seat cs free"><span class="nm">فاضي</span></div><div class="seat cs free"><span class="nm">فاضي</span></div>
   </div>
  </div></div>
 <div class="tab"><div class="tl">
