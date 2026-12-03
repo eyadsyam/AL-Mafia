@@ -2,6 +2,7 @@ import '../../widgets/mafia_kit.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../app/text_formatters.dart' show RoomCodeFormatter;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../social/push_prompt.dart';
@@ -40,6 +41,7 @@ import 'room_settings_panel.dart';
 import 'terms_sync.dart';
 import 'safety_center.dart';
 import '../../economy/waiting_banner.dart';
+import '../../economy/native_ad_card.dart';
 import '../../social/friends.dart';
 import '../../missions/casebook_sheet.dart';
 import '../../missions/thursday.dart';
@@ -449,7 +451,11 @@ class _OnlineEntryScreenState extends ConsumerState<OnlineEntryScreen> {
       // phone never stored it, so the resume banner cannot offer it.
       await ref
           .read(onlineSessionProvider.notifier)
-          .enterQueuedRoom(roomId: room.roomId, code: room.code, seat: room.seat);
+          .enterQueuedRoom(
+            roomId: room.roomId,
+            code: room.code,
+            seat: room.seat,
+          );
       if (mounted && ref.read(onlineSessionProvider).isInRoom) {
         widget.onJoined();
       }
@@ -966,6 +972,11 @@ class _OnlineEntryScreenState extends ConsumerState<OnlineEntryScreen> {
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
+                                    // An in-list card after the rooms, away
+                                    // from the create and join buttons.
+                                    const NativeAdCard(
+                                      placement: NativePlacement.onlineHub,
+                                    ),
                                     FriendsStrip(
                                       onJoin: (code) => _enter(code: code),
                                     ),
@@ -1140,6 +1151,9 @@ class _JoinCodeSheetBody extends StatelessWidget {
       controller: controller,
       maxLength: 6,
       textCapitalization: TextCapitalization.characters,
+      // A pasted « k7m2qp » used to lose its last letter to the space and
+      // leave «انضم» disabled with no reason given.
+      inputFormatters: const [RoomCodeFormatter()],
       textDirection: TextDirection.ltr,
       onChanged: (_) => onChanged(),
       onSubmitted: (_) {

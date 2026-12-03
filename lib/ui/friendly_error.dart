@@ -25,6 +25,7 @@ String friendlyCode(
   // Rooms.
   'ROOM_NOT_FOUND' => l.onlineRoomNotFound,
   'ROOM_FULL' => l.onlineRoomFull,
+  'ROUND_CLOSED' => l.errRoundClosed,
   'ROOM_FINISHED' => l.onlineRoomFinished,
   'ROOM_UNAVAILABLE' => l.onlineRoomUnavailable,
   'PHASE_CLOSED' => l.onlineRoomStarted,

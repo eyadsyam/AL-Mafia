@@ -101,14 +101,20 @@ abstract class AppLocalizations {
   /// No description provided for @onlineHostExitTitle.
   ///
   /// In en, this message translates to:
-  /// **'Leave and close the room?'**
+  /// **'Leave the room?'**
   String get onlineHostExitTitle;
 
   /// No description provided for @onlineHostExitBody.
   ///
   /// In en, this message translates to:
-  /// **'The room closes for everybody and the match ends with no result.'**
+  /// **'If you leave, the match goes on and the next player becomes host. If you close it, it closes for everybody with no result.'**
   String get onlineHostExitBody;
+
+  /// No description provided for @onlineHostLeaveOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave, they play on'**
+  String get onlineHostLeaveOnly;
 
   /// No description provided for @voiceEnablePlayback.
   ///
@@ -2165,7 +2171,7 @@ abstract class AppLocalizations {
   /// No description provided for @onlineQuickMatchHint.
   ///
   /// In en, this message translates to:
-  /// **'We\'ll seat you in a public room with people waiting, or open one for you.'**
+  /// **'We\'ll seat you in a public room with people waiting, or queue you until there are enough.'**
   String get onlineQuickMatchHint;
 
   /// No description provided for @onlineJoinRoom.
@@ -2795,7 +2801,7 @@ abstract class AppLocalizations {
   /// No description provided for @onlineCloseRoomConfirm.
   ///
   /// In en, this message translates to:
-  /// **'Leave and close the room'**
+  /// **'Close it for everybody'**
   String get onlineCloseRoomConfirm;
 
   /// No description provided for @onlineRoomClosed.
@@ -9319,6 +9325,12 @@ abstract class AppLocalizations {
   /// **'Too many requests too fast. Wait a little and try again.'**
   String get errRateLimited;
 
+  /// No description provided for @errRoundClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'That round is over. Stay in the queue for the next one.'**
+  String get errRoundClosed;
+
   /// No description provided for @errGeneric.
   ///
   /// In en, this message translates to:
@@ -13180,7 +13192,7 @@ abstract class AppLocalizations {
   /// No description provided for @friendsSearchHint.
   ///
   /// In en, this message translates to:
-  /// **'Search by name or code'**
+  /// **'Search any player by name or username'**
   String get friendsSearchHint;
 
   /// No description provided for @friendsRequestsCount.
@@ -14260,7 +14272,7 @@ abstract class AppLocalizations {
   /// No description provided for @onlineRoomClosedByHost.
   ///
   /// In en, this message translates to:
-  /// **'The room closed because the host left.'**
+  /// **'The host closed the room.'**
   String get onlineRoomClosedByHost;
 
   /// No description provided for @firstRunAccountTitle.
@@ -14550,6 +14562,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You can close the app. We\'ll notify you as soon as the room is full.'**
   String get queueCanClose;
+
+  /// No description provided for @queueKeepOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the app open, or turn on notifications so we can tell you when the room is full.'**
+  String get queueKeepOpen;
+
+  /// No description provided for @queueTurnOnPush.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on notifications'**
+  String get queueTurnOnPush;
 
   /// No description provided for @queueInvite.
   ///
@@ -14958,6 +14982,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'My news shows to my friends'**
   String get friendShareActivity;
+
+  /// No description provided for @peopleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Players'**
+  String get peopleTitle;
+
+  /// No description provided for @peopleMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Show more'**
+  String get peopleMore;
+
+  /// No description provided for @peopleFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Search isn\'t working right now, try again'**
+  String get peopleFailed;
+
+  /// No description provided for @peopleOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'Online now'**
+  String get peopleOnline;
+
+  /// No description provided for @peopleInLobby.
+  ///
+  /// In en, this message translates to:
+  /// **'In a room now'**
+  String get peopleInLobby;
+
+  /// No description provided for @peopleFriend.
+  ///
+  /// In en, this message translates to:
+  /// **'Friend'**
+  String get peopleFriend;
+
+  /// No description provided for @peopleRequestSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Friend request sent to {name}'**
+  String peopleRequestSent(String name);
+
+  /// No description provided for @peopleNowFriends.
+  ///
+  /// In en, this message translates to:
+  /// **'You and {name} are friends now'**
+  String peopleNowFriends(String name);
+
+  /// No description provided for @friendsEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a friend\'s name above and send a request'**
+  String get friendsEmptyHint;
+
+  /// No description provided for @crewEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Make a crew of your friends and invite them all in one tap'**
+  String get crewEmpty;
+
+  /// No description provided for @profileAddFriend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a friend request'**
+  String get profileAddFriend;
+
+  /// No description provided for @profileRequestSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Request sent · waiting for an answer'**
+  String get profileRequestSent;
+
+  /// No description provided for @profileAcceptRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept the friend request'**
+  String get profileAcceptRequest;
+
+  /// No description provided for @profileClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not taking friend requests right now'**
+  String get profileClosed;
+
+  /// No description provided for @profileMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'online matches'**
+  String get profileMatches;
+
+  /// No description provided for @profileWins.
+  ///
+  /// In en, this message translates to:
+  /// **'wins'**
+  String get profileWins;
+
+  /// No description provided for @profileUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This profile isn\'t available'**
+  String get profileUnavailable;
 }
 
 class _AppLocalizationsDelegate

@@ -1,5 +1,6 @@
--- A deliberate host departure leaves the old phase row behind, but no move
--- may be accepted into a match that has ended without a result.
+-- A room the host closed («اقفل الأوضة», close_room) leaves the old phase row
+-- behind, but no move may be accepted into it. Leaving is not closing
+-- (20261203000100_online_keeps_going).
 begin;
 do $$
 declare
@@ -16,7 +17,7 @@ begin
             (rid, guest, 'guest', 1, 'connected', true);
     insert into public.room_state(room_id, phase, phase_number, public_data)
       values(rid, ph, 1, '{}');
-    assert public.leave_room(rid, host) = 'closed';
+    update public.rooms set status='finished', ended_at=now() where id=rid; -- close_room
     refused := false;
     begin
       if ph = 'night' then
@@ -35,7 +36,7 @@ begin
     assert not exists(select 1 from public.wallet_ledger where source_room = rid);
   end loop;
   -- A decided night or ballot has an outcome before the result phase opens.
-  -- A host departure in that gap must abort it, not expose a result or reward.
+  -- The host leaving in that gap is a disconnection: the result stands.
   foreach ph in array array['morning', 'verdict'] loop
     rid := gen_random_uuid();
     insert into public.rooms(id, code, host_id, match_seed, status, started_at)
@@ -46,10 +47,9 @@ begin
             (rid, guest, 'guest', 1, 'connected', true, 'citizen');
     insert into public.room_state(room_id, phase, phase_number, public_data)
       values(rid, ph, 1, '{"outcome":"mafia"}');
-    assert public.leave_room(rid, host) = 'closed';
+    assert public.leave_room(rid, host) = 'disconnected';
     assert (select public_data->>'outcome' from public.room_state where room_id=rid)
-      is null, 'a ' || ph || ' host leave kept a winner visible';
-    assert not exists(select 1 from public.match_receipts where room_id=rid);
+      = 'mafia', 'a ' || ph || ' host leave took the result away';
   end loop;
   foreach ph in array array['reveal', 'opening', 'confront', 'discuss', 'defense'] loop
     rid := gen_random_uuid();
@@ -65,8 +65,9 @@ begin
             (rid, guest, 'guest', 1, 'connected', true);
     insert into public.room_state(room_id, phase, phase_number, public_data)
       values(rid, ph, 1, '{}');
-    assert public.leave_room(rid, host)='closed', 'host could not close during '||ph;
-    assert (select status from public.rooms where id=rid)='finished';
+    assert public.leave_room(rid, host)='disconnected', 'host leave during '||ph;
+    assert (select status from public.rooms where id=rid)='playing', 'host leave closed the match in '||ph;
+    assert (select host_id from public.rooms where id=rid)=guest, 'nobody took the room in '||ph;
     assert (select public_data->>'outcome' from public.room_state where room_id=rid) is null;
     assert not exists(select 1 from public.match_receipts where room_id=rid);
   end loop;

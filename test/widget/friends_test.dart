@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mafia_master/ui/social/directory.dart';
 import 'package:mafia_master/ui/social/friends.dart';
 
 import 'package:mafia_master/ui/theme/design_tokens.dart';
@@ -78,7 +79,88 @@ class _Counting extends FriendsController {
   }
 }
 
+/// People search: what the server finds, and what was asked of it.
+class _Directory extends DirectoryApi {
+  _Directory(super.ref);
+  static final queries = <String>[];
+
+  @override
+  Future<DirectoryPage> search(String query, {int page = 0}) async {
+    queries.add(query);
+    return DirectoryPage.fromJson({
+      'rows': [
+        {'handle': 'omar_k', 'name': 'عمر خالد', 'rel': 'none', 'canAdd': true,
+         'state': 'online', 'level': 5},
+        {'handle': 'ali_omar', 'name': 'علي عمر', 'rel': 'received'},
+        {'handle': 'omar_x', 'name': 'عمرو', 'rel': 'none', 'canAdd': false},
+      ],
+      'more': false,
+    });
+  }
+}
+
+/// Records requests by handle.
+class _Asking extends _Fixed {
+  static final asked = <String>[];
+  @override
+  Future<HandleRequest> requestByHandle(String handle) async {
+    asked.add(handle);
+    return HandleRequest.sent;
+  }
+}
+
 void main() {
+  testWidgets('people search: anybody whose name holds what was typed, '
+      'with the one button his relation allows', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 780));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    _Directory.queries.clear();
+    _Asking.asked.clear();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          friendsProvider.overrideWith(_Asking.new),
+          directoryApiProvider.overrideWith(_Directory.new),
+        ],
+        child: localizedApp(Scaffold(body: FriendsSheet(onJoin: (_) {}))),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // One letter asks nothing; typing fast asks once, after the pause.
+    await tester.enterText(find.byKey(FriendsSheetKeys.search), 'ع');
+    await tester.pump(PeopleTokens.searchDebounce * 2);
+    expect(_Directory.queries, isEmpty);
+    await tester.enterText(find.byKey(FriendsSheetKeys.search), 'عم');
+    await tester.pump(PeopleTokens.searchDebounce ~/ 2);
+    await tester.enterText(find.byKey(FriendsSheetKeys.search), 'عمر');
+    await tester.pump(PeopleTokens.searchDebounce);
+    await tester.pumpAndSettle();
+    expect(_Directory.queries, ['عمر']);
+
+    expect(find.byKey(FriendsSheetKeys.people), findsOneWidget);
+    expect(find.text('عمر خالد'), findsOneWidget);
+    expect(find.text('@omar_k'), findsOneWidget);
+    // A stranger who allows it: «أضف». One who asked me: «قبول». One whose
+    // privacy refuses: no button at all.
+    expect(find.byKey(FriendsSheetKeys.peopleAdd('omar_k')), findsOneWidget);
+    expect(find.byKey(FriendsSheetKeys.peopleAdd('ali_omar')), findsOneWidget);
+    expect(find.byKey(FriendsSheetKeys.peopleAdd('omar_x')), findsNothing);
+
+    await tester.ensureVisible(find.byKey(FriendsSheetKeys.peopleAdd('omar_k')));
+    await tester.tap(find.byKey(FriendsSheetKeys.peopleAdd('omar_k')));
+    await tester.pumpAndSettle();
+    expect(_Asking.asked, ['omar_k']);
+    expect(find.byKey(FriendsSheetKeys.peopleAdd('omar_k')), findsNothing);
+    expect(find.text('مستني رده'), findsWidgets);
+
+    // Clearing the field clears the results.
+    await tester.tap(find.byKey(FriendsSheetKeys.clear));
+    await tester.pumpAndSettle();
+    expect(find.byKey(FriendsSheetKeys.people), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'D5: invites arrive while the door is in front, not in the background',
     (tester) async {

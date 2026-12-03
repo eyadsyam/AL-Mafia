@@ -14,6 +14,26 @@ import '../theme/design_tokens.dart' show ProfileTokens;
 
 enum DirectoryPresence { away, online, lobby, playing }
 
+/// Where I stand with a row's player (20261119002500_people_search.sql).
+enum DirectoryRel { none, sent, received, friend }
+
+DirectoryRel directoryRelOf(Object? wire, {bool friend = false}) =>
+    switch (wire) {
+      'friend' => DirectoryRel.friend,
+      'sent' => DirectoryRel.sent,
+      'received' => DirectoryRel.received,
+      'none' => DirectoryRel.none,
+      // An older server sends only `friend`.
+      _ => friend ? DirectoryRel.friend : DirectoryRel.none,
+    };
+
+DirectoryPresence directoryPresenceOf(Object? wire) => switch (wire) {
+  'online' => DirectoryPresence.online,
+  'lobby' => DirectoryPresence.lobby,
+  'playing' => DirectoryPresence.playing,
+  _ => DirectoryPresence.away,
+};
+
 class DirectoryRow {
   final String handle;
   final String name;
@@ -21,6 +41,11 @@ class DirectoryRow {
   final int level;
   final DirectoryPresence presence;
   final bool friend;
+
+  /// Where I stand with him, and whether his privacy lets me ask now (an
+  /// older server says neither: anybody may be asked, the server decides).
+  final DirectoryRel rel;
+  final bool canAdd;
   final String? frame;
   final String? plate;
   const DirectoryRow({
@@ -30,6 +55,8 @@ class DirectoryRow {
     this.level = 1,
     this.presence = DirectoryPresence.away,
     this.friend = false,
+    this.rel = DirectoryRel.none,
+    this.canAdd = true,
     this.frame,
     this.plate,
   });
@@ -41,13 +68,10 @@ class DirectoryRow {
       name: (json['name'] as String?) ?? '?',
       gender: (json['gender'] as String?) ?? 'unspecified',
       level: (json['level'] as num?)?.toInt() ?? 1,
-      presence: switch (json['state']) {
-        'online' => DirectoryPresence.online,
-        'lobby' => DirectoryPresence.lobby,
-        'playing' => DirectoryPresence.playing,
-        _ => DirectoryPresence.away,
-      },
+      presence: directoryPresenceOf(json['state']),
       friend: json['friend'] == true,
+      rel: directoryRelOf(json['rel'], friend: json['friend'] == true),
+      canAdd: json['canAdd'] != false,
       frame: json['frame'] is String ? json['frame'] as String : null,
       plate: json['plate'] is String ? json['plate'] as String : null,
     );
@@ -64,6 +88,70 @@ class DirectoryPage {
     for (final row in (json['rows'] is List ? json['rows'] as List : const []))
       ?DirectoryRow.fromJson(row),
   ], more: json['more'] == true);
+}
+
+/// Anybody's public profile, opened from search (by @handle). Every number
+/// comes from finished online matches only.
+class PublicProfile {
+  final String handle;
+  final String name;
+  final String gender;
+  final int level;
+  final DirectoryPresence presence;
+  final DirectoryRel rel;
+  final bool canAdd;
+  final int matches;
+  final int wins;
+  final int matchesTogether;
+  final int wonTogether;
+
+  /// `YYYY-MM` of his first day here, when the server says.
+  final String? since;
+
+  /// Only when a link already exists between us.
+  final String? userId;
+  final String? frame;
+  final String? plate;
+  const PublicProfile({
+    required this.handle,
+    required this.name,
+    this.gender = 'unspecified',
+    this.level = 1,
+    this.presence = DirectoryPresence.away,
+    this.rel = DirectoryRel.none,
+    this.canAdd = true,
+    this.matches = 0,
+    this.wins = 0,
+    this.matchesTogether = 0,
+    this.wonTogether = 0,
+    this.since,
+    this.userId,
+    this.frame,
+    this.plate,
+  });
+
+  static PublicProfile? fromJson(Object? json) {
+    if (json is! Map || json['handle'] is! String) return null;
+    int n(String key) => (json[key] as num?)?.toInt() ?? 0;
+    String? text(String key) => json[key] is String ? json[key] as String : null;
+    return PublicProfile(
+      handle: json['handle'] as String,
+      name: text('name') ?? '?',
+      gender: text('gender') ?? 'unspecified',
+      level: (json['level'] as num?)?.toInt() ?? 1,
+      presence: directoryPresenceOf(json['state']),
+      rel: directoryRelOf(json['rel']),
+      canAdd: json['canAdd'] != false,
+      matches: n('matches'),
+      wins: n('wins'),
+      matchesTogether: n('matchesTogether'),
+      wonTogether: n('wonTogether'),
+      since: text('since'),
+      userId: text('userId'),
+      frame: text('frame'),
+      plate: text('plate'),
+    );
+  }
 }
 
 /// «ناس قريبة» filter chips.
@@ -204,6 +292,18 @@ class DirectoryApi {
   }) async => DirectoryPage.fromJson(
     await _call({'action': 'discover', 'filter': ?filter?.name, 'page': page}),
   );
+
+  /// Anybody's public profile; null when the server will not show him (an
+  /// unknown, hidden or blocked handle answer alike).
+  Future<PublicProfile?> profile(String handle) async {
+    try {
+      return PublicProfile.fromJson(
+        await _call({'action': 'profileByHandle', 'handle': handle}),
+      );
+    } on BackendException {
+      return null;
+    }
+  }
 
   /// True when the invite was accepted by the server.
   Future<bool> inviteHandle(String handle, String roomId) async {

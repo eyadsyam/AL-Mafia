@@ -76,6 +76,8 @@ void main() {
     ads.loaded.complete(now);
     expect(await attempt, AppOpenVerdict.busy);
     expect(ads.shows, 0);
-    expect(ads.discards, greaterThan(0));
+    // Not over the room: kept for the next return (2026-11-19), where the
+    // room and the pacing are checked again.
+    expect(ads.discards, 0);
   });
 }

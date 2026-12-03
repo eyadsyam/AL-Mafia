@@ -13,8 +13,10 @@ import 'package:mafia_master/ui/account/profile_sheets.dart';
 import 'package:mafia_master/ui/economy/economy_capabilities.dart';
 import 'package:mafia_master/ui/economy/wallet.dart';
 import 'package:mafia_master/ui/screens/setup/profile_screen.dart';
+import 'package:mafia_master/ui/social/directory.dart';
 import 'package:mafia_master/ui/social/friends.dart';
 import 'package:mafia_master/ui/social/titles_partner.dart';
+import 'package:mafia_master/ui/theme/design_tokens.dart';
 import 'package:mafia_master/ui/widgets/deck/deck_form_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -147,6 +149,7 @@ void main() {
                 const EconomyCapabilities(friends: true, titles: true),
           ),
           friendsProvider.overrideWith(_Friends.new),
+          directoryApiProvider.overrideWith(_NoPeople.new),
           walletProvider.overrideWith(_Wallet.new),
           titleHubProvider.overrideWith(_Hub.new),
           profileStatsProvider.overrideWith((ref) async => (12, 5)),
@@ -323,6 +326,8 @@ void main() {
     expect(inList('ليلى'), findsNothing);
     // Nobody: a short plain line, no advice.
     await tester.enterText(find.byKey(FriendsSheetKeys.search), 'qqq');
+    // Nobody in the friends list; the game-wide search answers after its pause.
+    await tester.pump(PeopleTokens.searchDebounce);
     await tester.pumpAndSettle();
     expect(find.text(arStrings.inviteSearchEmpty), findsOneWidget);
     await tester.tap(find.byKey(FriendsSheetKeys.clear));
@@ -599,4 +604,13 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+}
+
+/// People search finds nobody in the game: only the friends list answers.
+class _NoPeople extends DirectoryApi {
+  _NoPeople(super.ref);
+
+  @override
+  Future<DirectoryPage> search(String query, {int page = 0}) async =>
+      DirectoryPage.fromJson(const {'rows': <Object>[], 'more': false});
 }

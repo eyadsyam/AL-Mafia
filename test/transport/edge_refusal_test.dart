@@ -61,6 +61,27 @@ void main() {
     expect((refusal as BackendUnreachable).projectPaused, isTrue);
   });
 
+  test(
+    'a crash inside a function (500, generic code) is the server, not a no',
+    () {
+      final crash = SupabaseBackend.refusalFor(
+        const FunctionsHttpException(
+          status: 500,
+          details: {'error': 'BAD_REQUEST', 'message': 'internal error'},
+        ),
+      );
+      expect(crash, isA<BackendUnreachable>());
+      final paused = SupabaseBackend.refusalFor(
+        const FunctionsHttpException(
+          status: 503,
+          details: {'error': 'NEW_ROOMS_PAUSED', 'message': 'paused'},
+        ),
+      );
+      expect(paused, isA<BackendException>());
+      expect((paused as BackendException).code, 'NEW_ROOMS_PAUSED');
+    },
+  );
+
   // M2 — a request that never left the phone used to escape as the raw SDK
   // type. Nothing above the backend catches that type, so a dropped Wi-Fi
   // became an uncaught exception instead of the reconnect path.

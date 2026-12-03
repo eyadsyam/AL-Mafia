@@ -13,6 +13,14 @@ create function pg_temp.mq_metric(p_prop text) returns bigint language sql as $$
                     where event='queue' and prop=p_prop),0)
 $$;
 
+create function pg_temp.mq_tick() returns integer language plpgsql as $$
+begin
+  -- Nobody is looking at the sheet (20261203000200_queue_present): the round
+  -- waits for «جاهز» as before.
+  update public.match_queue set seen_at=now()-interval '1 minute';
+  return public.queue_tick();
+end $$;
+
 do $$
 declare
   u uuid[] := array[]::uuid[];
@@ -79,20 +87,20 @@ begin
     update public.match_queue set joined_at=now()-interval '20 minutes'+(i*interval '1 minute') where user_id=u[i];
   end loop;
   assert (public.queue_status(u[4])->>'count')::int=5;
-  work := public.queue_tick();
+  work := pg_temp.mq_tick();
   assert work=1, work::text;
   rid := (select round_id from public.match_queue where user_id=u[4]);
   assert rid is not null;
   assert (select count(*) from public.match_queue where round_id=rid)=5, 'one round holds all five';
   assert (select count(*) from public.match_queue where round_deadline>now()+interval '55 seconds'
             and round_deadline<=now()+interval '61 seconds')=5, '60 second deadline';
-  assert (select count(*) from public.push_outbox where kind='queue_ready' and status='pending' and user_id=any(u))=5;
+  assert (select count(*) from public.push_outbox where kind='queue_ready' and status='pending' and user_id=any(u) and dedupe_key like 'queue_ready:%')=5;
   assert (select count(*) from public.push_outbox where kind='queue_ready' and user_id=any(u)
             and dedupe_key like 'queue_ready:'||rid||':%')=5, 'dedupe key carries the round';
   assert (public.queue_status(u[4])->'round'->>'total')::int=5
      and (public.queue_status(u[4])->'round'->>'confirmed')::int=0;
-  assert public.queue_tick()=0, 'a second tick changes nothing';
-  assert (select count(*) from public.push_outbox where kind='queue_ready' and user_id=any(u))=5;
+  assert pg_temp.mq_tick()=0, 'a second tick changes nothing';
+  assert (select count(*) from public.push_outbox where kind='queue_ready' and user_id=any(u) and dedupe_key like 'queue_ready:%')=5;
 
   -- A wrong round is closed to the caller.
   begin
@@ -119,7 +127,7 @@ begin
   assert pg_temp.mq_metric('ready_yes')=m_ready_yes+5;
   assert (public.queue_status(u[4])->'round'->>'confirmed')::int=5;
   quick_rooms := (select count(*) from public.rooms where title='لعب سريع');
-  work := public.queue_tick();
+  work := pg_temp.mq_tick();
   assert work=1, work::text;
   assert (select count(*) from public.rooms where title='لعب سريع')=quick_rooms+1, 'exactly one room';
   room := (public.queue_status(u[4])->'room'->>'roomId')::uuid;
@@ -140,7 +148,7 @@ begin
   assert (select status from public.rooms where id=room)<>'playing', 'the server does not start the match';
   assert (select count(*) from public.match_queue)=0, 'queue is empty';
   assert pg_temp.mq_metric('matched')=m_matched+5;
-  assert public.queue_tick()=0;
+  assert pg_temp.mq_tick()=0;
   -- Those who sit in a room cannot be queued again.
   r := public.queue_join(u[5],'P5','male');
   assert r->>'code'=room_code, r::text;
@@ -154,7 +162,7 @@ begin
     assert (r->>'queued')::boolean, r::text;
     update public.match_queue set joined_at=now()-interval '30 minutes'+(i*interval '1 minute') where user_id=u[i];
   end loop;
-  assert public.queue_tick()=1;
+  assert pg_temp.mq_tick()=1;
   rid := (select round_id from public.match_queue where user_id=u[9]);
   assert rid is not null and (select count(*) from public.match_queue where round_id=rid)=5;
   for i in 9..12 loop perform public.queue_ready(u[i], rid, true); end loop;
@@ -162,7 +170,7 @@ begin
   joined_before := (select joined_at from public.match_queue where user_id=u[9]);
   update public.match_queue set round_deadline=now()-interval '1 second' where round_id=rid;
   quick_rooms := (select count(*) from public.rooms where title='لعب سريع');
-  work := public.queue_tick();
+  work := pg_temp.mq_tick();
   assert work=1, work::text;
   assert (select count(*) from public.rooms where title='لعب سريع')=quick_rooms, 'no room with four';
   assert (select count(*) from public.match_queue)=5, 'nobody left yet';
@@ -171,22 +179,22 @@ begin
   assert (select misses from public.match_queue where user_id=u[13])=1, 'silent player has a miss';
   assert (select sum(misses) from public.match_queue where user_id<>u[13])=0;
   -- The tick that closed a round does not open the next one.
-  assert (select count(*) from public.push_outbox where kind='queue_ready' and user_id=any(u))=10, 'no new push in that tick';
+  assert (select count(*) from public.push_outbox where kind='queue_ready' and user_id=any(u) and dedupe_key like 'queue_ready:%')=10, 'no new push in that tick';
 
   -- 6. The next tick asks the five again. One says no (leaves), three say yes, one is silent again:
   --    the silent player's second miss removes him.
   m_ready_no := pg_temp.mq_metric('ready_no');
-  assert public.queue_tick()=1;
+  assert pg_temp.mq_tick()=1;
   rid := (select round_id from public.match_queue where user_id=u[9]);
   assert rid is not null and (select count(*) from public.match_queue where round_id=rid)=5;
-  assert (select count(*) from public.push_outbox where kind='queue_ready' and user_id=any(u))=15;
+  assert (select count(*) from public.push_outbox where kind='queue_ready' and user_id=any(u) and dedupe_key like 'queue_ready:%')=15;
   for i in 9..11 loop perform public.queue_ready(u[i], rid, true); end loop;
   r := public.queue_ready(u[12], rid, false);
   assert not (r->>'queued')::boolean, r::text;
   assert pg_temp.mq_metric('ready_no')=m_ready_no+1;
   assert not exists(select 1 from public.match_queue where user_id=u[12]), 'a no leaves the queue';
   update public.match_queue set round_deadline=now()-interval '1 second' where round_id=rid;
-  assert public.queue_tick()=1;
+  assert pg_temp.mq_tick()=1;
   assert not exists(select 1 from public.match_queue where user_id=u[13]), 'second miss removes';
   assert (select count(*) from public.match_queue)=3, 'the yes players stay';
   assert (select count(*) from public.match_queue where round_id is null and misses=0)=3;
@@ -203,14 +211,14 @@ begin
   r := public.queue_join(u[14],'P14','male');
   assert (r->>'queued')::boolean, r::text;
   update public.match_queue set joined_at=now()-interval '2 hours 1 minute' where user_id=u[14];
-  work := public.queue_tick();
+  work := pg_temp.mq_tick();
   assert work=1, work::text;
   assert not exists(select 1 from public.match_queue where user_id=u[14]), 'expired row is gone';
   assert exists(select 1 from public.push_outbox where kind='queue_expired' and user_id=u[14] and status='pending');
   assert (select count(*) from public.push_outbox where kind='queue_expired' and user_id=any(u))=1;
   assert pg_temp.mq_metric('expired')=m_expired+1;
   assert (select count(*) from public.match_queue)=3, 'fresh rows stay';
-  assert public.queue_tick()=0;
+  assert pg_temp.mq_tick()=0;
 
   -- 8. Leaving, and the pause.
   assert public.queue_leave(u[9]);
@@ -256,6 +264,40 @@ begin
            (u[1],'rooms_gathering','{}','mq_kind_gathering',now()+interval '1 hour'),
            (u[1],'owner_feedback','{}','mq_kind_owner',now()+interval '1 hour'),
            (u[1],'thursday','{}','mq_kind_thursday',now()+interval '1 hour');
+
+  -- 11. Players looking at the sheet are there (20261203000200_queue_present):
+  --     the round opens confirmed, no «جاهز؟» push, and the next tick makes the
+  --     room and tells all five it is ready.
+  update public.operations_control set new_rooms_enabled=true where singleton=true;
+  update public.rooms set visibility='private' where visibility='public';
+  delete from public.match_queue;
+  delete from public.push_outbox where user_id=any(u);
+  for i in 1..5 loop
+    delete from public.room_players where user_id=u[i];
+    r := public.queue_join(u[i],'L'||i,'male');
+    assert (r->>'queued')::boolean, r::text;
+  end loop;
+  assert public.queue_tick()=1;
+  rid := (select round_id from public.match_queue where user_id=u[1]);
+  assert (select count(*) from public.match_queue where round_id=rid and confirmed)=5, 'present players confirmed';
+  assert not exists(select 1 from public.push_outbox where user_id=any(u) and dedupe_key like 'queue_ready:%'), 'pushed the present';
+  quick_rooms := (select count(*) from public.rooms where title='لعب سريع');
+  assert public.queue_tick()=1;
+  assert (select count(*) from public.rooms where title='لعب سريع')=quick_rooms+1, 'no room for five present players';
+  assert (select count(*) from public.push_outbox where user_id=any(u) and kind='queue_ready' and dedupe_key like 'queue_room:%')=5,
+    'seated players not told';
+  -- One of five gone from the sheet: only he gets the round push.
+  update public.rooms set visibility='private' where visibility='public';
+  delete from public.match_queue;
+  delete from public.push_outbox where user_id=any(u);
+  for i in 6..10 loop
+    delete from public.room_players where user_id=u[i];
+    r := public.queue_join(u[i],'M'||i,'male');
+  end loop;
+  update public.match_queue set seen_at=now()-interval '1 minute' where user_id=u[10];
+  assert public.queue_tick()=1;
+  assert (select count(*) from public.push_outbox where user_id=any(u) and dedupe_key like 'queue_ready:%')=1;
+  assert exists(select 1 from public.push_outbox where user_id=u[10] and dedupe_key like 'queue_ready:%');
   raise notice 'match_queue PASS';
 end $$;
 

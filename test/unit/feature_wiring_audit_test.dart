@@ -65,6 +65,12 @@ void main() {
     expect(caps.interstitial.session, isTrue);
   });
 
+  test('the lobby-exit break reaches the client', () {
+    final caps = EconomyCapabilities.fromJson(_allOn());
+    expect(caps.interstitial.lobbyExit, isTrue);
+    expect(caps.interstitial.lobbyExitAfter, const Duration(seconds: 45));
+  });
+
   test('every true leaf the server sends is a key the client reads', () {
     // The envelope is parsed here, and the interstitial rules in the policy
     // file (read only: that file is not this lane's).

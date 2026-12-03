@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 import 'dart:math';
 import '../data/own_vote_log.dart';
 import '../data/read_whisper_store.dart';
@@ -359,7 +360,7 @@ class OnlineTransport implements GameTransport {
     final wait = due.difference(now().toUtc());
     _deadlineAlarm = Timer(
       wait.isNegative ? Duration.zero : wait,
-      () => unawaited(_applyExpiryIfDue()),
+      () => unawaited(_applyExpirySafely()),
     );
   }
 
@@ -752,7 +753,34 @@ class OnlineTransport implements GameTransport {
       return;
     }
     await _claimHostIfAbandoned();
-    await _applyExpiryIfDue();
+    await _applyExpirySafely();
+  }
+
+  /// [_applyExpiryIfDue] from a timer: a refusal (RATE_LIMITED, NOT_ALIVE…)
+  /// is the server declining this device's ask, and the next tick or push
+  /// carries on; it must not surface as an uncaught error every ten seconds.
+  Future<void> _applyExpirySafely() async {
+    try {
+      await _applyExpiryIfDue();
+    } on BackendException catch (e) {
+      developer.log('expiry ask refused: ${e.code}', name: 'online');
+    } on BackendUnreachable {
+      _degrade();
+    }
+  }
+
+  /// Back from the background: say so, then read the whole room, because a
+  /// push missed while the app slept leaves the screen on an old phase.
+  Future<void> resume() async {
+    await setPresence('connected');
+    if (_roomGone || _controller.isClosed) return;
+    try {
+      await resync();
+    } on BackendException catch (e) {
+      if (e.code == 'ROOM_NOT_FOUND') _markRoomGone();
+    } on BackendUnreachable {
+      _degrade();
+    }
   }
 
   /// Removes a player and bars them from the code. Host only; the server
@@ -1524,6 +1552,12 @@ class OnlineTransport implements GameTransport {
     _retry?.cancel();
     await _pushes?.cancel();
     await _witness?.dispose();
+    // The call goes with the seat. Left alive, its socket kept asking
+    // `realtime_token` for an hour after the player had gone (403 each time).
+    // Not awaited: hanging up may wait on the network, and leaving must not.
+    final voice = _voice;
+    _voice = null;
+    if (voice != null) unawaited(voice.dispose().catchError((Object _) {}));
     await backend.dispose();
     await _controller.close();
   }

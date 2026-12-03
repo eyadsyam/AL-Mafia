@@ -38,6 +38,14 @@ class InterstitialCoordinator {
   /// No match has been started since this launch: the app-open ad had that
   /// moment, so the first pre-match / pass-and-play deal ad is skipped.
   bool _firstMatchOfLaunch = true;
+
+  /// A full-screen ad (app-open or interstitial) was shown since launch. The
+  /// first match's pre-match ad is skipped only then: a launch that showed
+  /// nothing has had no break yet.
+  bool _fullScreenThisLaunch = false;
+
+  /// When the current lobby was entered (null: not in one).
+  int? _lobbySince;
   MenuClock _clock = MenuClock.stopped;
   String _path = '/';
   bool _foreground = true;
@@ -58,6 +66,8 @@ class InterstitialCoordinator {
     } catch (_) {
       _cache = InterstitialLedger.empty;
     }
+    // The first visit, stamped once: the new-player grace counts from it.
+    if (_cache!.firstSeenMs == null) await _save(_cache!.seen(_now()));
     return _cache!;
   }
 
@@ -118,6 +128,7 @@ class InterstitialCoordinator {
   /// Another full-screen ad (the app-open ad) was shown: it counts toward
   /// the global cap and gap, and the menu clock starts again.
   Future<void> fullScreenShown() async {
+    _fullScreenThisLaunch = true;
     await _save((await _load()).shown(_now()));
     _clock = _clock.reset(_now());
   }
@@ -151,6 +162,22 @@ class InterstitialCoordinator {
   void navigated(String from, String to) {
     _path = to;
     _syncClock();
+    final wasLobby = adSurfaceOf(from) == AdSurface.waiting;
+    final isLobby = adSurfaceOf(to) == AdSurface.waiting;
+    final waitedMs = _lobbySince == null ? 0 : _now() - _lobbySince!;
+    if (isLobby && !wasLobby) _lobbySince = _now();
+    if (!isLobby) _lobbySince = null;
+    try {
+      // Back to a menu from a lobby whose match never started (a match
+      // goes to /match, never a menu): the lobby-exit break. The menu is on
+      // screen already — the same moment as Home after a result.
+      if (wasLobby &&
+          !isLobby &&
+          adSurfaceOf(to) == AdSurface.menu &&
+          _ref.read(interstitialAdsProvider).configured) {
+        unawaited(_lobbyExit(waitedMs));
+      }
+    } catch (_) {}
     try {
       // A build without an interstitial unit never asks anything.
       if (!_ref.read(interstitialAdsProvider).configured) return;
@@ -218,9 +245,20 @@ class InterstitialCoordinator {
       _firstMatchOfLaunch = false;
       return InterstitialVerdict.off;
     }
-    final first = _firstMatchOfLaunch;
+    final first = _firstMatchOfLaunch && _fullScreenThisLaunch;
     _firstMatchOfLaunch = false;
     return _consider(placement, firstMatchOfLaunch: first);
+  }
+
+  /// The lobby-exit break, once the room is really left (leaving runs a
+  /// moment behind the move: a seat still held reads as in a room).
+  Future<InterstitialVerdict> _lobbyExit(int waitedMs) async {
+    final deadline = _now() + MafiaTiming.leaveBeforeAd.inMilliseconds;
+    while (_inRoom() && _now() < deadline) {
+      await Future<void>.delayed(AdTokens.lobbyExitPoll);
+    }
+    if (adSurfaceOf(_path) != AdSurface.menu) return InterstitialVerdict.busy;
+    return _consider(AdPlacement.lobbyExit, lobbyMs: waitedMs);
   }
 
   /// The player left a completed online result. Shows the ad only if it is
@@ -245,6 +283,7 @@ class InterstitialCoordinator {
     AdPlacement placement, {
     ResultExit exit = ResultExit.homeAfterCompleted,
     bool firstMatchOfLaunch = false,
+    int lobbyMs = 0,
   }) async {
     if (_showing) return InterstitialVerdict.notLoaded;
     try {
@@ -269,6 +308,7 @@ class InterstitialCoordinator {
         firstMatchOfLaunch: firstMatchOfLaunch,
         gameplay: gameplay,
         menuMs: menuMs(),
+        lobbyMs: lobbyMs,
       );
       await _load();
       var verdict = decide(consent: true);
@@ -277,6 +317,7 @@ class InterstitialCoordinator {
       verdict = decide(consent: await ads.canRequestAds());
       if (verdict != InterstitialVerdict.show) return verdict;
       _showing = true;
+      _fullScreenThisLaunch = true;
       _syncClock();
       // Recorded before showing: a crash mid-ad must not unlock another.
       await _save((await _load()).shown(_now()));

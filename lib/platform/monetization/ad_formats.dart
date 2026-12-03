@@ -133,6 +133,10 @@ abstract interface class NativeAds {
 
 final nativeAdsProvider = Provider<NativeAds>((ref) => createNativeAds());
 
+/// Starts the ads SDK (quiet consent check, no form) while the launch
+/// picture is up. A build without ads, the web and every test do nothing.
+void startAdsAtLaunch() => warmAdsSdk();
+
 final appOpenAdsProvider = Provider<AppOpenAds>((ref) {
   final ads = createAppOpenAds();
   ref.onDispose(ads.discard);

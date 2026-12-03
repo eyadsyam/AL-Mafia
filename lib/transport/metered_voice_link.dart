@@ -202,6 +202,9 @@ class MeteredVoiceLink implements VoiceLink {
           final fresh = await _mint();
           final token = fresh?['token'];
           if (token is! String || token.isEmpty) {
+            // Out of the room for good (left, removed, match over): no
+            // reconnect can fix that, so the socket stops asking.
+            if (_refused) unawaited(dispose());
             throw StateError('realtime_token refused');
           }
           return token;
@@ -255,10 +258,23 @@ class MeteredVoiceLink implements VoiceLink {
     if (!_welcome.isCompleted) _welcome.complete();
   }
 
+  /// The server said this seat may not have a call any more (as opposed to a
+  /// network that may come back).
+  bool _refused = false;
+
+  static const _permanentRefusals = {
+    'NOT_A_MEMBER',
+    'ROOM_FINISHED',
+    'ROOM_NOT_FOUND',
+    'ACCOUNT_RESTRICTED',
+  };
+
   Future<Map<String, dynamic>?> _mint() async {
+    if (_disposed || _refused) return null;
     try {
       return await backend.call('realtime_token', {'roomId': roomId});
-    } on BackendException {
+    } on BackendException catch (e) {
+      if (_permanentRefusals.contains(e.code)) _refused = true;
       return null;
     } on BackendUnreachable {
       return null;
@@ -467,6 +483,7 @@ class MeteredVoiceLink implements VoiceLink {
 
   @override
   Future<void> dispose() async {
+    if (_disposed) return;
     _disposed = true;
     _live = false;
     _giveUpOnWelcome();

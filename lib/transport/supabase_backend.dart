@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../engine/models/enums.dart' show Alignment;
 import 'online_backend.dart';
+import '../ui/theme/design_tokens.dart' show NetworkTokens;
 
 /// [OnlineBackend] over Supabase. A translation layer with no rules of its own.
 ///
@@ -98,7 +99,9 @@ class SupabaseBackend implements OnlineBackend {
     Map<String, dynamic> body,
   ) async {
     final response = await _guarded(
-      () => client.functions.invoke(function, body: body),
+      () => client.functions
+          .invoke(function, body: body)
+          .timeout(NetworkTokens.callTimeout),
     );
     final data = response.data;
     return data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
@@ -129,7 +132,11 @@ class SupabaseBackend implements OnlineBackend {
     final details = e.details;
     final map = details is Map ? details : const {};
     final code = map['error'] as String?;
-    if (code == null && e.status >= 500) {
+    // A crash inside a function answers 500 with the generic code: that is
+    // the server failing, not saying no, so it takes the retry and the
+    // weather banner. A named 5xx (NEW_ROOMS_PAUSED) is still a refusal.
+    if ((code == null || code == 'BAD_REQUEST' || code == 'INTERNAL') &&
+        e.status >= 500) {
       return BackendUnreachable(
         e,
         projectPaused: '$details'.toLowerCase().contains('paused'),
@@ -812,7 +819,14 @@ class SupabaseBackend implements OnlineBackend {
       rethrow;
     } on FunctionException catch (e) {
       throw refusalFor(e);
+    } on AuthRetryableFetchException catch (e) {
+      // Offline at sign-in is the network, not an expired session: «الجلسة
+      // خلصت، اقفل اللعبة» told a player with no signal to restart.
+      throw BackendUnreachable(e);
     } on AuthException catch (e) {
+      if (e.statusCode == '429') {
+        throw BackendException('RATE_LIMITED', e.message);
+      }
       throw BackendException('UNAUTHENTICATED', e.message);
     } on PostgrestException catch (e) {
       throw BackendException(e.code ?? 'BAD_REQUEST', e.message);

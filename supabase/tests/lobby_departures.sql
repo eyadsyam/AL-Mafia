@@ -8,7 +8,7 @@ begin
     values(r,h,'host',0,'connected',true,now()),(r,a,'a',1,'connected',true,now()),(r,k,'k',2,'connected',true,now()),(r,b,'b',3,'connected',true,now());
   update public.room_players set kicked=true,status='left',connected=false where room_id=r and user_id=k;
   -- a silent lobby seat becomes a departure: the row goes and the seats re-pack
-  update public.room_players set last_seen=now()-interval '2 minutes' where room_id=r and user_id=a;
+  update public.room_players set last_seen=now()-interval '6 minutes' where room_id=r and user_id=a;
   n := public.age_presence();
   if exists(select 1 from public.room_players where room_id=r and user_id=a) then raise exception 'silent lobby seat kept'; end if;
   if (select seat from public.room_players where room_id=r and user_id=b)<>2 then raise exception 'seats not re-packed'; end if;

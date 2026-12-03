@@ -12,6 +12,7 @@ NativeAds createNativeAds() => const _NoNativeAds();
 ShellBannerAds createShellBannerAds() => const _NoShellBannerAds();
 
 BannerSizing createBannerSizing() => const _NoBannerSizing();
+void warmAdsSdk() {}
 
 class _NoBannerSizing implements BannerSizing {
   const _NoBannerSizing();

@@ -21,6 +21,20 @@ NativeAds createNativeAds() => const GoogleNativeAds();
 ShellBannerAds createShellBannerAds() => const GoogleShellBannerAds();
 BannerSizing createBannerSizing() => const GoogleBannerSizing();
 
+/// The launch picture: the consent answer Google already has (never a form)
+/// and the SDK start begin here, so the first menu's banner and the first
+/// full-screen ad do not wait for them. Nothing is shown from here.
+void warmAdsSdk() {
+  if (!_Units.enabled) return;
+  try {
+    unawaited(
+      _AdsRuntime.instance
+          .start(prompt: false)
+          .catchError((Object _) => false),
+    );
+  } catch (_) {}
+}
+
 abstract final class _Units {
   static const enabled = bool.fromEnvironment('ADS_ENABLED');
 
@@ -853,7 +867,6 @@ class GoogleAppOpenAds implements AppOpenAds {
       },
     );
     _heldAt = _ad == null ? null : DateTime.now().millisecondsSinceEpoch;
-    _heldForReturn = resume;
     return _heldAt;
   }
 
@@ -902,14 +915,14 @@ class GoogleAppOpenAds implements AppOpenAds {
 
   /// When the held ad loaded, and whether it is a return-to-app one.
   int? _heldAt;
-  bool _heldForReturn = false;
   bool _preloading = false;
 
   bool _holdsFresh({required bool resume}) {
     final at = _heldAt;
+    // Either unit's ad serves either moment: a cold-start ad that arrived
+    // after the launch picture went is the next return's.
     return _ad != null &&
         at != null &&
-        _heldForReturn == resume &&
         DateTime.now().millisecondsSinceEpoch - at <
             AdTokens.appOpenExpiry.inMilliseconds;
   }
@@ -941,7 +954,6 @@ class GoogleAppOpenAds implements AppOpenAds {
         }
         _ad = ad;
         _heldAt = DateTime.now().millisecondsSinceEpoch;
-        _heldForReturn = true;
       } catch (_) {
         // A background load that fails costs nothing; the next return tries
         // its own load as before.

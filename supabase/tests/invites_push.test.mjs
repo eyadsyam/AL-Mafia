@@ -35,6 +35,12 @@ assert.equal(friendsCall({ action: 'search', query: 'x', page: -1 }, me), null);
 assert.equal(friendsCall({ action: 'search', query: 'x', page: 1.5 }, me), null);
 assert.equal(friendsCall({ action: 'search', query: 'x'.repeat(41) }, me), null);
 
+// People search: a public profile by @handle, the caller from the session.
+assert.deepEqual(friendsCall({ action: 'profileByHandle', handle: '@عمر_2', p_user: other }, me),
+  { fn: 'directory_profile', args: { p_user: me, p_handle: 'عمر_2' } });
+assert.equal(friendsCall({ action: 'profileByHandle', handle: 'a b' }, me), null);
+assert.equal(friendsCall({ action: 'profileByHandle', handle: 'x'.repeat(21) }, me), null);
+assert.equal(friendsCall({ action: 'profileByHandle' }, me), null);
 assert.deepEqual(friendsCall({ action: 'discover' }, me),
   { fn: 'directory_discover', args: { p_user: me, p_filter: null, p_page: 0 } });
 for (const filter of ['near', 'online', 'played', 'level']) {

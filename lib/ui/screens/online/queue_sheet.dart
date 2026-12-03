@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../friendly_error.dart';
+import '../../social/push_prompt.dart';
 import '../../l10n_ext.dart';
 import '../../theme/design_tokens.dart';
 import '../../theme/mafia_theme.dart';
@@ -31,6 +32,7 @@ class QueueSheetBody extends ConsumerStatefulWidget {
 
   static const leaveKey = ValueKey('queue_leave');
   static const inviteKey = ValueKey('queue_invite');
+  static const notifyKey = ValueKey('queue_notify');
   static const readyKey = ValueKey('queue_ready_yes');
   static const notNowKey = ValueKey('queue_ready_no');
 
@@ -45,10 +47,16 @@ class _QueueSheetBodyState extends ConsumerState<QueueSheetBody> {
   bool _busy = false;
   bool _closed = false;
 
+  /// «تقدر تقفل التطبيق» only when a push can actually reach this phone.
+  bool _pushOn = false;
+
   @override
   void initState() {
     super.initState();
     _read();
+    ref.read(pushPromptProvider).isOn().then((on) {
+      if (mounted) setState(() => _pushOn = on);
+    });
     // The countdown redraws every second; the server is asked less often.
     _tick = Timer.periodic(QueueTokens.countdownTick, (_) {
       if (mounted && _status?.round != null) setState(() {});
@@ -66,10 +74,7 @@ class _QueueSheetBodyState extends ConsumerState<QueueSheetBody> {
     _poll?.cancel();
     if (_closed) return;
     final open = _status?.round != null;
-    _poll = Timer(
-      open ? QueueTokens.roundPoll : QueueTokens.statusPoll,
-      _read,
-    );
+    _poll = Timer(open ? QueueTokens.roundPoll : QueueTokens.statusPoll, _read);
   }
 
   Future<void> _read() async {
@@ -166,10 +171,7 @@ class _QueueSheetBodyState extends ConsumerState<QueueSheetBody> {
             style: type.headline,
             textAlign: TextAlign.center,
           ),
-          _QueueRing(
-            value: round.confirmed,
-            caption: l.queueReadyCount,
-          ),
+          _QueueRing(value: round.confirmed, caption: l.queueReadyCount),
           Text(
             westernDigits(l.queueTimeLeft(clock)),
             style: type.body.copyWith(color: c.textSecondary),
@@ -211,10 +213,19 @@ class _QueueSheetBodyState extends ConsumerState<QueueSheetBody> {
           caption: westernDigits(l.queueOf(QueueTokens.matchSize)),
         ),
         Text(
-          l.queueCanClose,
+          _pushOn ? l.queueCanClose : l.queueKeepOpen,
           style: type.body.copyWith(color: c.textSecondary),
           textAlign: TextAlign.center,
         ),
+        if (!_pushOn)
+          TextButton(
+            key: QueueSheetBody.notifyKey,
+            onPressed: () async {
+              final on = await ref.read(pushPromptProvider).setOn(true);
+              if (mounted) setState(() => _pushOn = on);
+            },
+            child: Text(l.queueTurnOnPush),
+          ),
         SizedBox(height: s.lg),
         RimButton(
           key: QueueSheetBody.inviteKey,

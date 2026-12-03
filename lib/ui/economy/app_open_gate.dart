@@ -105,6 +105,7 @@ class AppOpenCoordinator {
     if (_running) return AppOpenVerdict.notLoaded;
     _running = true;
     Future<int?>? loading;
+    Future<int?>? early;
     final ads = _ref.read(appOpenAdsProvider);
     try {
       var ledger = await _load();
@@ -139,7 +140,24 @@ class AppOpenCoordinator {
       );
       if (pre != AppOpenVerdict.show) return pre;
 
-      // Set when the 3 s budget runs out: the work still in flight must not
+      // The ad is asked for at once, beside the server's answer (owner
+      // 2026-11-19). In turn — the server's answer, then the SDK, then the
+      // ad — they outlasted the budget on a phone network, and AdMob counted
+      // not one cold-start request in a week. Only after the checks this device
+      // can make alone (the remembered answer, onboarding, a room); an ad that
+      // arrives too late for this launch is kept for the next return.
+      if (trigger == AppOpenTrigger.coldStart) {
+        early = () async {
+          try {
+            if (!await ads.canRequestAds()) return null;
+            return await ads.load(AdTokens.appOpenEarlyLoad);
+          } catch (_) {
+            return null;
+          }
+        }();
+      }
+
+      // Set when the budget runs out: the work still in flight must not
       // start an ad load nobody will show.
       var timedOut = false;
       // The server's rules, this account and its consent all said yes: an ad
@@ -176,10 +194,12 @@ class AppOpenCoordinator {
             if (before != AppOpenVerdict.show) return before;
             allowed = true;
             if (timedOut) return AppOpenVerdict.notLoaded;
-            loading = ads.load(
-              AdTokens.appOpenLoadTimeout,
-              resume: trigger == AppOpenTrigger.resume,
-            );
+            loading =
+                early ??
+                ads.load(
+                  AdTokens.appOpenLoadTimeout,
+                  resume: trigger == AppOpenTrigger.resume,
+                );
             final loadedAt = await loading;
             return decide(consent, loadedAt, await busy());
           }().timeout(
@@ -190,8 +210,18 @@ class AppOpenCoordinator {
             },
           );
       if (verdict != AppOpenVerdict.show) {
+        // Not this launch, but allowed: the early ad (arrived or still on its
+        // way) waits for the next return, where the pacing decides again.
+        final keep =
+            early != null &&
+            verdict != AppOpenVerdict.off &&
+            verdict != AppOpenVerdict.adFree &&
+            verdict != AppOpenVerdict.noConsent;
+        if (keep) return verdict;
         // A late ad has nobody to show it.
-        unawaited(loading?.then((_) => ads.discard()) ?? Future.value());
+        unawaited(
+          (loading ?? early)?.then((_) => ads.discard()) ?? Future.value(),
+        );
         ads.discard();
         // But the next return can have one ready: a fresh request almost
         // never beats the budget on a phone network.

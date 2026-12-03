@@ -9,11 +9,14 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
-  String get onlineHostExitTitle => 'هتخرج وتقفل الأوضة؟';
+  String get onlineHostExitTitle => 'هتخرج من الأوضة؟';
 
   @override
   String get onlineHostExitBody =>
-      'الأوضة هتتقفل على الكل والماتش هيخلص من غير نتيجة.';
+      'لو خرجت الماتش هيكمل، والهوست هيروح للي بعدك. ولو قفلتها هتتقفل على الكل من غير نتيجة.';
+
+  @override
+  String get onlineHostLeaveOnly => 'اخرج وسيبهم يكملوا';
 
   @override
   String get voiceEnablePlayback => 'تشغيل الصوت';
@@ -1167,7 +1170,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get onlineQuickMatchHint =>
-      'هندخلك أوضة عامة فيها ناس مستنية، أو نفتحلك واحدة';
+      'هندخلك أوضة عامة فيها ناس مستنية، أو نحطك في الطابور لحد ما يكمل العدد';
 
   @override
   String get onlineJoinRoom => 'ادخل أوضة';
@@ -1520,7 +1523,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get onlineCloseRoomBody => 'الأوضة هتقفل لكل اللي فيها. أكيد؟';
 
   @override
-  String get onlineCloseRoomConfirm => 'اخرج واقفل الأوضة';
+  String get onlineCloseRoomConfirm => 'اقفلها على الكل';
 
   @override
   String get onlineRoomClosed => 'الهوست قفل الأوضة';
@@ -5384,6 +5387,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get errRateLimited => 'بتعمل حاجات كتير بسرعة. استنى شوية وجرّب تاني.';
 
   @override
+  String get errRoundClosed =>
+      'الجولة دي خلصت. خليك في الطابور واستنى اللي جاية.';
+
+  @override
   String get errGeneric => 'حصلت مشكلة عندنا. جرّب تاني كمان شوية.';
 
   @override
@@ -7556,7 +7563,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get friendsSheetTitle => 'الأصحاب';
 
   @override
-  String get friendsSearchHint => 'دوّر على اسم أو كود';
+  String get friendsSearchHint => 'دوّر على أي لاعب بالاسم أو اليوزرنيم';
 
   @override
   String friendsRequestsCount(int count) {
@@ -8191,7 +8198,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get onlineRoomClosedByHost => 'الأوضة اتقفلت لأن الهوست خرج.';
+  String get onlineRoomClosedByHost => 'الهوست قفل الأوضة.';
 
   @override
   String get firstRunAccountTitle => 'ادخل بحسابك عشان اسمك وفلوسك يفضلوا معاك';
@@ -8360,6 +8367,13 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get queueCanClose => 'تقدر تقفل التطبيق. هنبعتلك أول ما الأوضة تكمل.';
+
+  @override
+  String get queueKeepOpen =>
+      'خلي التطبيق مفتوح، أو شغّل الإشعارات علشان نبلغك أول ما الأوضة تكمل.';
+
+  @override
+  String get queueTurnOnPush => 'شغّل الإشعارات';
 
   @override
   String get queueInvite => 'ادعي صحابك';
@@ -8605,4 +8619,59 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get friendShareActivity => 'أخباري تظهر لأصحابي';
+
+  @override
+  String get peopleTitle => 'لاعيبة في اللعبة';
+
+  @override
+  String get peopleMore => 'اعرض أكتر';
+
+  @override
+  String get peopleFailed => 'البحث مش شغال دلوقتي، جرّب تاني';
+
+  @override
+  String get peopleOnline => 'أونلاين دلوقتي';
+
+  @override
+  String get peopleInLobby => 'في روم دلوقتي';
+
+  @override
+  String get peopleFriend => 'صاحبك';
+
+  @override
+  String peopleRequestSent(String name) {
+    return 'اتبعت طلب صداقة لـ$name';
+  }
+
+  @override
+  String peopleNowFriends(String name) {
+    return 'إنت و$name بقيتوا أصحاب';
+  }
+
+  @override
+  String get friendsEmptyHint => 'اكتب اسم صاحبك فوق وابعتله طلب صداقة';
+
+  @override
+  String get crewEmpty => 'اعمل شلة من أصحابك واعزمهم كلهم بضغطة';
+
+  @override
+  String get profileAddFriend => 'ابعتله طلب صداقة';
+
+  @override
+  String get profileRequestSent => 'الطلب اتبعت · مستني رده';
+
+  @override
+  String get profileAcceptRequest => 'اقبل طلب الصداقة';
+
+  @override
+  String get profileClosed => 'مش بيستقبل طلبات صداقة دلوقتي';
+
+  @override
+  String get profileMatches => 'ماتش أونلاين';
+
+  @override
+  String get profileWins => 'مكسب';
+
+  @override
+  String get profileUnavailable => 'البروفايل ده مش متاح';
 }

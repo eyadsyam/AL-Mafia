@@ -3,20 +3,20 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../app/asset_constants.dart';
 import '../economy/cosmetic_paint.dart';
 import '../economy/economy_capabilities.dart';
 import '../l10n_ext.dart';
 import '../theme/design_tokens.dart';
 import '../theme/mafia_theme.dart';
 import '../widgets/deck/deck_form_sheet.dart';
-import '../widgets/feathered_art.dart';
 import '../../transport/online_backend.dart' show BackendException;
 import '../screens/online/online_session.dart';
 import 'directory.dart';
 import 'directory_settings.dart';
 import 'friend_profile_sheet.dart';
 import 'friends_extras.dart';
+import 'player_profile_sheet.dart';
+import '../western_digits.dart';
 
 /// «أصحابك» — friends made at the table (`friends` edge function,
 /// 20260928000300_friends.sql). Public facts only: names, whether someone is
@@ -526,8 +526,139 @@ class _FriendsSheetState extends ConsumerState<FriendsSheet> {
     };
   }
 
+  // --- people search (anybody in the game, 20261119002500) -----------------
+
+  Timer? _debounce;
+
+  /// The query the shown results answer, and the one in flight.
+  String _peopleFor = '';
+  String _peopleAsking = '';
+  final List<DirectoryRow> _people = [];
+  bool _peopleMore = false;
+  bool _peopleBusy = false;
+  bool _peopleFailed = false;
+  int _peoplePage = 0;
+
+  /// What happened to a row since it was read (asked, accepted, invited).
+  final Map<String, DirectoryRel> _relNow = {};
+  final Set<String> _handlesInvited = {};
+  final Set<String> _handlesBusy = {};
+
+  String get _query => _search.text.trim();
+
+  void _typed(String _) {
+    setState(() {});
+    _debounce?.cancel();
+    final q = _query;
+    if (q.replaceFirst(RegExp(r'^@'), '').length <
+        PeopleTokens.searchMinLetters) {
+      setState(() {
+        _people.clear();
+        _peopleFor = '';
+        _peopleAsking = '';
+        _peopleMore = false;
+        _peopleBusy = false;
+        _peopleFailed = false;
+      });
+      return;
+    }
+    _debounce = Timer(PeopleTokens.searchDebounce, () => _askPeople(q, 0));
+  }
+
+  Future<void> _askPeople(String q, int page) async {
+    if (!mounted) return;
+    setState(() {
+      _peopleAsking = q;
+      _peopleBusy = true;
+      _peopleFailed = false;
+    });
+    try {
+      final answer = await ref.read(directoryApiProvider).search(q, page: page);
+      if (!mounted || _peopleAsking != q || _query != q) return;
+      setState(() {
+        if (page == 0) _people.clear();
+        _people.addAll(answer.rows);
+        _peopleFor = q;
+        _peoplePage = page;
+        _peopleMore = answer.more;
+        _peopleBusy = false;
+      });
+    } catch (_) {
+      if (!mounted || _peopleAsking != q) return;
+      setState(() {
+        _peopleBusy = false;
+        _peopleFailed = true;
+        _peopleFor = q;
+      });
+    }
+  }
+
+  /// «أضف» / «قبول» on a search row: by @handle (asking back accepts).
+  Future<void> _askHandle(DirectoryRow row) async {
+    if (_handlesBusy.contains(row.handle)) return;
+    final l = context.l10n;
+    final rel = _relNow[row.handle] ?? row.rel;
+    setState(() => _handlesBusy.add(row.handle));
+    final result = await ref
+        .read(friendsProvider.notifier)
+        .requestByHandle(row.handle);
+    if (!mounted) return;
+    setState(() {
+      _handlesBusy.remove(row.handle);
+      if (result == HandleRequest.sent) {
+        _relNow[row.handle] = rel == DirectoryRel.received
+            ? DirectoryRel.friend
+            : DirectoryRel.sent;
+      }
+    });
+    switch (result) {
+      case HandleRequest.sent:
+        _say(
+          rel == DirectoryRel.received
+              ? l.peopleNowFriends(row.name)
+              : l.peopleRequestSent(row.name),
+        );
+      case HandleRequest.refused:
+        _say(l.friendHandleRefused);
+      case HandleRequest.limited:
+        _say(l.friendLimitReached);
+      case HandleRequest.failed:
+        _say(l.inviteFailed);
+    }
+  }
+
+  Future<void> _inviteHandle(DirectoryRow row) async {
+    final room = widget.inviteRoomId;
+    if (room == null || _handlesBusy.contains(row.handle)) return;
+    setState(() => _handlesBusy.add(row.handle));
+    final sent = await ref
+        .read(directoryApiProvider)
+        .inviteHandle(row.handle, room);
+    if (!mounted) return;
+    setState(() {
+      _handlesBusy.remove(row.handle);
+      if (sent) _handlesInvited.add(row.handle);
+    });
+    if (!sent) _say(context.l10n.inviteFailed);
+  }
+
+  Future<void> _openProfile(DirectoryRow row) async {
+    await showPlayerProfileSheet(
+      context,
+      handle: row.handle,
+      name: row.name,
+      inviteRoomId: widget.inviteRoomId,
+    );
+    // Whatever was decided in the profile shows in the rows.
+    if (mounted && _peopleFor.isNotEmpty && _peopleFor == _query) {
+      _relNow.clear();
+      await _askPeople(_peopleFor, 0);
+    }
+  }
+
   @override
   void dispose() {
+    _debounce?.cancel();
     _search.dispose();
     super.dispose();
   }
@@ -580,6 +711,13 @@ class _FriendsSheetState extends ConsumerState<FriendsSheet> {
     await friends.refresh();
   }
 
+  /// Lobby first, then at a table, then everybody else; names inside each.
+  static int _placeRank(FriendPlace place) => switch (place) {
+    FriendPlace.lobby => 0,
+    FriendPlace.playing => 1,
+    FriendPlace.away => 2,
+  };
+
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(friendsProvider);
@@ -591,16 +729,9 @@ class _FriendsSheetState extends ConsumerState<FriendsSheet> {
     final controller = ref.read(friendsProvider.notifier);
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     final inviting = widget.inviteRoomId != null;
+    final searching = _needle.isNotEmpty;
 
-    Widget heading(String text) => Padding(
-      padding: EdgeInsets.only(top: s.md, bottom: s.xs),
-      child: Text(
-        text,
-        style: DeckTokens.meta(
-          type,
-        ).copyWith(color: colors.textMuted, fontWeight: FontWeight.w700),
-      ),
-    );
+    Widget pending() => _Tag(text: l.friendsPending);
 
     final children = <Widget>[];
     if (friends != null) {
@@ -614,227 +745,23 @@ class _FriendsSheetState extends ConsumerState<FriendsSheet> {
         for (final f in friends.incoming)
           if (_hit(f.name)) f,
       ];
-      final mine = [
-        for (final f in friends.friends)
-          if (_hit(f.name, f.presence.code)) f,
-      ];
+      final mine =
+          [
+            for (final f in friends.friends)
+              if (_hit(f.name, f.presence.code)) f,
+          ]..sort((a, b) {
+            final byPlace = _placeRank(
+              a.presence.place,
+            ).compareTo(_placeRank(b.presence.place));
+            if (byPlace != 0) return byPlace;
+            // The table closest to starting first.
+            final byPlayers = b.presence.players.compareTo(a.presence.players);
+            return byPlayers != 0 ? byPlayers : a.name.compareTo(b.name);
+          });
       final recent = [
         for (final f in friends.recent)
           if (_hit(f.name)) f,
       ];
-
-      final pings = friends.pings;
-      if (!inviting && _needle.isEmpty && pings.isNotEmpty) {
-        children.add(heading(l.friendPingsTitle));
-        for (final ping in pings) {
-          final asks = ping.kind == FriendPingKind.letsPlay;
-          children.add(
-            _Row(
-              name: ping.name,
-              gender: 'unspecified',
-              line: _pingLine(ping),
-              lit: asks,
-              chips: [
-                if (asks && !_answered.contains(ping.fromId))
-                  for (final (kind, label) in [
-                    (FriendPingKind.coming, l.friendPingComing),
-                    (FriendPingKind.fiveMin, l.friendPingFiveMin),
-                    (FriendPingKind.notNow, l.friendPingNotNow),
-                  ])
-                    _Chip(
-                      key: FriendsSheetKeys.answer(ping.fromId, kind.wire),
-                      label: label,
-                      quiet: kind != FriendPingKind.coming,
-                      onPressed: () => _ping(ping.fromId, ping.name, kind),
-                    ),
-              ],
-            ),
-          );
-        }
-      }
-      // S2: a username typed with @ can be asked directly, whoever it is.
-      final typed = _search.text.trim().replaceFirst(RegExp(r'^@'), '');
-      if (!inviting &&
-          _search.text.trim().startsWith('@') &&
-          RegExp(r'^[A-Za-z0-9_\u0621-\u064A\u0660-\u0669]{3,20}$').hasMatch(typed)) {
-        children.add(
-          _Row(
-            name: '@$typed',
-            gender: 'unspecified',
-            line: _handleNote ?? l.friendHandleLine,
-            chips: [
-              _Chip(
-                key: FriendsSheetKeys.addHandle,
-                label: l.friendsAdd,
-                onPressed: _handleBusy ? () {} : () => _requestHandle(typed),
-              ),
-            ],
-          ),
-        );
-      }
-      if (invites.isNotEmpty) {
-        children.add(heading(l.friendsInvites));
-        for (final invite in invites) {
-          children.add(
-            _Row(
-              name: invite.name,
-              gender: 'unspecified',
-              line: l.friendsInvitedYou(invite.name),
-              chips: [
-                _Chip(
-                  label: l.friendsJoin,
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    widget.onJoin(invite.code);
-                  },
-                ),
-              ],
-            ),
-          );
-        }
-      }
-      if (requests.isNotEmpty) {
-        children.add(heading(l.friendsRequestsCount(requests.length)));
-        for (final f in requests) {
-          children.add(
-            _Row(
-              name: f.name,
-              gender: f.gender,
-              frame: f.frame,
-              plate: f.plate,
-              line: l.friendsWantsYou,
-              chips: [
-                _Chip(
-                  key: FriendsSheetKeys.accept(f.id),
-                  label: l.friendsAccept,
-                  onPressed: () => controller.respond(f.id, true),
-                ),
-                _Chip(
-                  key: FriendsSheetKeys.decline(f.id),
-                  label: l.friendsDecline,
-                  quiet: true,
-                  onPressed: () => controller.respond(f.id, false),
-                ),
-              ],
-            ),
-          );
-        }
-      }
-      children.add(heading(l.friendsYoursCount(mine.length)));
-      if (mine.isEmpty) {
-        children.add(
-          Text(
-            _needle.isEmpty ? l.friendsEmpty : l.inviteSearchEmpty,
-            key: FriendsSheetKeys.empty,
-            style: type.body.copyWith(color: colors.textMuted),
-          ),
-        );
-      }
-      for (final f in mine) {
-        final joinable = f.presence.place == FriendPlace.lobby;
-        children.add(
-          _Row(
-            name: f.name,
-            gender: f.gender,
-            frame: f.frame,
-            plate: f.plate,
-            line: switch (f.presence.place) {
-              FriendPlace.lobby => l.friendsInLobby(f.presence.players),
-              FriendPlace.playing => l.friendsPlaying,
-              FriendPlace.away => l.friendsAway,
-            },
-            lit: joinable,
-            menu: IconButton(
-              key: FriendsSheetKeys.remove(f.id),
-              tooltip: l.friendRemove,
-              onPressed: () => _confirmRemove(f.id, f.name),
-              icon: const Icon(Icons.more_vert_rounded),
-            ),
-            chips: [
-              if (inviting)
-                if (_invited.contains(f.id))
-                  Text(
-                    l.friendsInvited,
-                    style: type.caption.copyWith(color: colors.accentGold),
-                  )
-                else
-                  _Chip(
-                    label: l.friendsInvite,
-                    quiet: true,
-                    onPressed: () async {
-                      final sent = await controller.invite(
-                        f.id,
-                        widget.inviteRoomId!,
-                      );
-                      if (sent && mounted) {
-                        setState(() => _invited.add(f.id));
-                      }
-                    },
-                  )
-              else if (joinable)
-                _Chip(
-                  label: l.friendsJoin,
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    widget.onJoin(f.presence.code!);
-                  },
-                )
-              else if (f.presence.place == FriendPlace.away)
-                if (_pinged.contains(f.id))
-                  Text(
-                    l.friendPingDelivered,
-                    style: type.caption.copyWith(color: colors.accentGold),
-                  )
-                else
-                  _Chip(
-                    key: FriendsSheetKeys.ping(f.id),
-                    label: l.friendPingAction,
-                    quiet: true,
-                    onPressed: () =>
-                        _ping(f.id, f.name, FriendPingKind.letsPlay),
-                  ),
-            ],
-            // S4: the row itself opens «تاريخكم».
-            onTap: inviting
-                ? null
-                : () => showFriendProfileSheet(
-                    context,
-                    friend: f,
-                    onPing: () => _ping(f.id, f.name, FriendPingKind.letsPlay),
-                    onRemove: () => _confirmRemove(f.id, f.name),
-                  ),
-            tapKey: FriendsSheetKeys.profile(f.id),
-          ),
-        );
-      }
-      if (recent.isNotEmpty) {
-        children.add(heading(l.friendsRecent));
-        for (final f in recent) {
-          children.add(
-            _Row(
-              name: f.name,
-              gender: f.gender,
-              frame: f.frame,
-              plate: f.plate,
-              line: l.friendsMatchesTogether(f.matches),
-              chips: [
-                if (friends.outgoing.any((o) => o.id == f.id))
-                  Text(
-                    l.friendsPending,
-                    style: type.caption.copyWith(color: colors.textMuted),
-                  )
-                else
-                  _Chip(
-                    label: l.friendsAdd,
-                    quiet: true,
-                    onPressed: () => controller.request(f.id),
-                  ),
-              ],
-            ),
-          );
-        }
-      }
-      // Improvement 2: people I may know.
       final suggestions = [
         for (final p in friends.suggestions)
           if (_hit(p.name) &&
@@ -842,102 +769,303 @@ class _FriendsSheetState extends ConsumerState<FriendsSheet> {
               !friends.recent.any((f) => f.id == p.userId))
             p,
       ];
-      if (!inviting && suggestions.isNotEmpty) {
-        children.add(heading(l.friendSuggestions));
-        for (final p in suggestions) {
-          children.add(
-            _Row(
-              name: p.name,
-              gender: p.gender,
-              line: p.matchesTogether != null
-                  ? l.friendsMatchesTogether(p.matchesTogether!)
-                  : l.friendMutual(p.mutualFriends ?? 0),
-              chips: [
-                if (friends.outgoing.any((o) => o.id == p.userId))
-                  Text(
-                    l.friendsPending,
-                    style: type.caption.copyWith(color: colors.textMuted),
-                  )
-                else
-                  _Chip(
-                    key: FriendsSheetKeys.suggest(p.userId),
-                    label: l.friendsAdd,
-                    quiet: true,
-                    onPressed: () => controller.request(p.userId),
-                  ),
-              ],
-            ),
-          );
-        }
-      }
-      // Improvement 1: «الشلة». From the lobby a whole group is invited at once.
-      if (_needle.isEmpty && (friends.groups.isNotEmpty || !inviting)) {
-        children.add(heading(l.crewTitle));
-        for (final g in friends.groups) {
-          children.add(
-            _Row(
-              name: g.name,
-              gender: 'unspecified',
-              line: g.members.map((m) => m.name).join(l.listSeparator),
-              chips: [
-                if (inviting)
-                  if (_groupsInvited.contains(g.id))
-                    Text(
-                      l.friendsInvited,
-                      style: type.caption.copyWith(color: colors.accentGold),
-                    )
-                  else
-                    _Chip(
-                      key: FriendsSheetKeys.inviteGroup(g.id),
-                      label: l.groupInvite,
-                      onPressed: () async {
-                        final sent = await ref
-                            .read(friendsExtrasApiProvider)
-                            .inviteGroup(g.id, widget.inviteRoomId!);
-                        if (!mounted) return;
-                        if (sent != null) {
-                          setState(() => _groupsInvited.add(g.id));
-                        } else {
-                          _say(l.inviteFailed);
-                        }
-                      },
-                    )
-                else
-                  _Chip(
-                    label: l.groupEdit,
-                    quiet: true,
-                    onPressed: () => showGroupEditor(
-                      context,
-                      friends: friends.friends,
-                      group: g,
-                      onSaved: controller.setGroups,
-                    ),
-                  ),
-              ],
-            ),
-          );
-        }
-        if (!inviting && friends.friends.isNotEmpty) {
-          children.add(
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton.icon(
-                key: FriendsSheetKeys.newGroup,
-                onPressed: () => showGroupEditor(
-                  context,
-                  friends: friends.friends,
-                  onSaved: controller.setGroups,
+
+      // S3: «يلا نلعب؟» waiting for me.
+      final pings = friends.pings;
+      if (!inviting && !searching && pings.isNotEmpty) {
+        children.add(
+          _Section(
+            title: l.friendPingsTitle,
+            highlight: true,
+            children: [
+              for (final ping in pings)
+                _PersonRow(
+                  name: ping.name,
+                  gender: 'unspecified',
+                  line: _pingLine(ping),
+                  lit: ping.kind == FriendPingKind.letsPlay,
+                  below: [
+                    if (ping.kind == FriendPingKind.letsPlay &&
+                        !_answered.contains(ping.fromId))
+                      for (final (kind, label) in [
+                        (FriendPingKind.coming, l.friendPingComing),
+                        (FriendPingKind.fiveMin, l.friendPingFiveMin),
+                        (FriendPingKind.notNow, l.friendPingNotNow),
+                      ])
+                        _Chip(
+                          key: FriendsSheetKeys.answer(ping.fromId, kind.wire),
+                          label: label,
+                          quiet: kind != FriendPingKind.coming,
+                          onPressed: () => _ping(ping.fromId, ping.name, kind),
+                        ),
+                  ],
                 ),
-                icon: const Icon(Icons.group_add_outlined),
-                label: Text(l.groupNew),
+            ],
+          ),
+        );
+      }
+
+      // S2: a username typed with @ can be asked directly, whoever it is.
+      final typed = _query.replaceFirst(RegExp(r'^@'), '');
+      if (!inviting &&
+          _query.startsWith('@') &&
+          RegExp(
+            r'^[A-Za-z0-9_\u0621-\u064A\u0660-\u0669]{3,20}$',
+          ).hasMatch(typed)) {
+        children.add(
+          _Section(
+            children: [
+              _PersonRow(
+                name: '@$typed',
+                gender: 'unspecified',
+                line: _handleNote ?? l.friendHandleLine,
+                end: _Chip(
+                  key: FriendsSheetKeys.addHandle,
+                  label: l.friendsAdd,
+                  onPressed: _handleBusy ? () {} : () => _requestHandle(typed),
+                ),
+              ),
+            ],
+          ),
+        );
+      }
+
+      if (invites.isNotEmpty) {
+        children.add(
+          _Section(
+            title: l.friendsInvites,
+            highlight: true,
+            children: [
+              for (final invite in invites)
+                _PersonRow(
+                  name: invite.name,
+                  gender: 'unspecified',
+                  line: l.friendsInvitedYou(invite.name),
+                  lit: true,
+                  end: _Chip(
+                    label: l.friendsJoin,
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      widget.onJoin(invite.code);
+                    },
+                  ),
+                ),
+            ],
+          ),
+        );
+      }
+
+      if (requests.isNotEmpty) {
+        children.add(
+          _Section(
+            title: l.friendsRequestsCount(requests.length),
+            highlight: true,
+            children: [
+              for (final f in requests)
+                _PersonRow(
+                  name: f.name,
+                  gender: f.gender,
+                  frame: f.frame,
+                  plate: f.plate,
+                  line: l.friendsWantsYou,
+                  below: [
+                    _Chip(
+                      key: FriendsSheetKeys.accept(f.id),
+                      label: l.friendsAccept,
+                      onPressed: () => controller.respond(f.id, true),
+                    ),
+                    _Chip(
+                      key: FriendsSheetKeys.decline(f.id),
+                      label: l.friendsDecline,
+                      quiet: true,
+                      onPressed: () => controller.respond(f.id, false),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        );
+      }
+
+      // My friends, where they are first.
+      final mineRows = <Widget>[
+        for (final f in mine) _friendRow(f, inviting: inviting),
+      ];
+      if (mine.isEmpty && !searching) {
+        mineRows.add(
+          _Empty(
+            key: FriendsSheetKeys.empty,
+            text: l.friendsEmpty,
+            hint: inviting ? null : l.friendsEmptyHint,
+          ),
+        );
+      }
+      if (mine.isNotEmpty || !searching) {
+        children.add(
+          _Section(title: l.friendsYoursCount(mine.length), children: mineRows),
+        );
+      }
+
+      // People search: everybody in the game whose name holds what I typed.
+      final peopleAnswered = _peopleFor == _query && _peopleFor.isNotEmpty;
+      if (searching &&
+          _query.replaceFirst(RegExp(r'^@'), '').length >=
+              PeopleTokens.searchMinLetters) {
+        final shown = [
+          for (final row in _people)
+            if (!friends.friends.any((f) => f.name == row.name && row.friend))
+              row,
+        ];
+        final rows = <Widget>[
+          for (final row in shown) _peopleRow(row, inviting: inviting),
+        ];
+        if (_peopleBusy && shown.isEmpty) {
+          rows.add(const _Loading());
+        } else if (_peopleFailed) {
+          rows.add(_Empty(text: l.peopleFailed));
+        } else if (peopleAnswered && shown.isEmpty) {
+          rows.add(
+            _Empty(
+              key: FriendsSheetKeys.peopleEmpty,
+              text: l.inviteSearchEmpty,
+            ),
+          );
+        }
+        if (_peopleMore && !_peopleBusy) {
+          rows.add(
+            Center(
+              child: TextButton(
+                key: FriendsSheetKeys.peopleMore,
+                onPressed: () => _askPeople(_peopleFor, _peoplePage + 1),
+                child: Text(l.peopleMore),
               ),
             ),
           );
+        } else if (_peopleBusy && shown.isNotEmpty) {
+          rows.add(const _Loading());
         }
+        children.add(
+          _Section(
+            key: FriendsSheetKeys.people,
+            title: l.peopleTitle,
+            children: rows,
+          ),
+        );
       }
+
+      if (recent.isNotEmpty) {
+        children.add(
+          _Carousel(
+            title: l.friendsRecent,
+            cards: [
+              for (final f in recent)
+                _PersonCard(
+                  name: f.name,
+                  gender: f.gender,
+                  frame: f.frame,
+                  line: l.friendsMatchesTogether(f.matches),
+                  action: friends.outgoing.any((o) => o.id == f.id)
+                      ? pending()
+                      : _Chip(
+                          label: l.friendsAdd,
+                          quiet: true,
+                          onPressed: () => controller.request(f.id),
+                        ),
+                ),
+            ],
+          ),
+        );
+      }
+
+      // Improvement 2: people I may know.
+      if (!inviting && suggestions.isNotEmpty) {
+        children.add(
+          _Carousel(
+            title: l.friendSuggestions,
+            cards: [
+              for (final p in suggestions)
+                _PersonCard(
+                  name: p.name,
+                  gender: p.gender,
+                  line: p.matchesTogether != null
+                      ? l.friendsMatchesTogether(p.matchesTogether!)
+                      : l.friendMutual(p.mutualFriends ?? 0),
+                  action: friends.outgoing.any((o) => o.id == p.userId)
+                      ? pending()
+                      : _Chip(
+                          key: FriendsSheetKeys.suggest(p.userId),
+                          label: l.friendsAdd,
+                          quiet: true,
+                          onPressed: () => controller.request(p.userId),
+                        ),
+                ),
+            ],
+          ),
+        );
+      }
+
+      // Improvement 1: «الشلة». From the lobby a whole group is invited at once.
+      if (!searching && (friends.groups.isNotEmpty || !inviting)) {
+        children.add(
+          _Section(
+            title: l.crewTitle,
+            trailing: !inviting && friends.friends.isNotEmpty
+                ? TextButton.icon(
+                    key: FriendsSheetKeys.newGroup,
+                    onPressed: () => showGroupEditor(
+                      context,
+                      friends: friends.friends,
+                      onSaved: controller.setGroups,
+                    ),
+                    icon: const Icon(Icons.group_add_outlined),
+                    label: Text(l.groupNew),
+                  )
+                : null,
+            children: [
+              for (final g in friends.groups)
+                _PersonRow(
+                  name: g.name,
+                  gender: 'unspecified',
+                  icon: Icons.groups_2_outlined,
+                  line: g.members.map((m) => m.name).join(l.listSeparator),
+                  end: inviting
+                      ? (_groupsInvited.contains(g.id)
+                            ? _Tag(text: l.friendsInvited, lit: true)
+                            : _Chip(
+                                key: FriendsSheetKeys.inviteGroup(g.id),
+                                label: l.groupInvite,
+                                onPressed: () async {
+                                  final sent = await ref
+                                      .read(friendsExtrasApiProvider)
+                                      .inviteGroup(g.id, widget.inviteRoomId!);
+                                  if (!mounted) return;
+                                  if (sent != null) {
+                                    setState(() => _groupsInvited.add(g.id));
+                                  } else {
+                                    _say(l.inviteFailed);
+                                  }
+                                },
+                              ))
+                      : _Chip(
+                          label: l.groupEdit,
+                          quiet: true,
+                          onPressed: () => showGroupEditor(
+                            context,
+                            friends: friends.friends,
+                            group: g,
+                            onSaved: controller.setGroups,
+                          ),
+                        ),
+                ),
+              if (friends.groups.isEmpty) _Empty(text: l.crewEmpty),
+            ],
+          ),
+        );
+      }
+
       // How others find this player: the handle and the two switches.
-      if (!inviting && _needle.isEmpty) {
-        children.add(SizedBox(height: s.md));
+      if (!inviting && !searching) {
+        children.add(SizedBox(height: s.sm));
         children.add(const DirectorySettings());
       }
     }
@@ -946,7 +1074,7 @@ class _FriendsSheetState extends ConsumerState<FriendsSheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(s.md, s.sm, s.md, 0),
+          padding: EdgeInsets.fromLTRB(s.md, s.sm, s.md, s.xs),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -961,7 +1089,10 @@ class _FriendsSheetState extends ConsumerState<FriendsSheet> {
                   SegmentedButton<bool>(
                     key: FriendsSheetKeys.tabs,
                     segments: [
-                      ButtonSegment(value: false, label: Text(l.friendsTabList)),
+                      ButtonSegment(
+                        value: false,
+                        label: Text(l.friendsTabList),
+                      ),
                       ButtonSegment(value: true, label: Text(l.friendsTabNews)),
                     ],
                     selected: {_news},
@@ -974,17 +1105,41 @@ class _FriendsSheetState extends ConsumerState<FriendsSheet> {
               TextField(
                 key: FriendsSheetKeys.search,
                 controller: _search,
-                onChanged: (_) => setState(() {}),
+                onChanged: _typed,
                 textInputAction: TextInputAction.search,
+                onSubmitted: (_) {
+                  _debounce?.cancel();
+                  if (_query.replaceFirst(RegExp(r'^@'), '').length >=
+                      PeopleTokens.searchMinLetters) {
+                    _askPeople(_query, 0);
+                  }
+                },
                 decoration: InputDecoration(
                   hintText: l.friendsSearchHint,
+                  filled: true,
+                  fillColor: colors.surfaceRaised,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(context.radii.card),
+                    borderSide: BorderSide.none,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(context.radii.card),
+                    borderSide: BorderSide(color: colors.borderSubtle),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(context.radii.card),
+                    borderSide: BorderSide(color: colors.accentGold),
+                  ),
                   prefixIcon: const Icon(Icons.search_rounded),
                   suffixIcon: _search.text.isEmpty
                       ? null
                       : IconButton(
                           key: FriendsSheetKeys.clear,
                           tooltip: l.sheetClose,
-                          onPressed: () => setState(_search.clear),
+                          onPressed: () {
+                            _search.clear();
+                            _typed('');
+                          },
                           icon: const Icon(Icons.close_rounded),
                         ),
                 ),
@@ -996,18 +1151,151 @@ class _FriendsSheetState extends ConsumerState<FriendsSheet> {
           child: ListView(
             key: FriendsSheetKeys.list,
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: EdgeInsets.fromLTRB(s.md, 0, s.md, s.md),
+            padding: EdgeInsets.fromLTRB(s.md, 0, s.md, s.lg),
             children: [
-              if (friends == null && async.isLoading)
-                Padding(
-                  padding: EdgeInsets.all(s.xl),
-                  child: const Center(child: CircularProgressIndicator()),
-                ),
+              if (friends == null && async.isLoading) const _Loading(),
               if (_news && !inviting) const FriendsFeedView() else ...children,
             ],
           ),
         ),
       ],
+    );
+  }
+
+  /// One friend: where he is, and the one thing to do now.
+  Widget _friendRow(FriendEntry f, {required bool inviting}) {
+    final l = context.l10n;
+    final colors = context.colors;
+    final controller = ref.read(friendsProvider.notifier);
+    final joinable = f.presence.place == FriendPlace.lobby;
+    final Widget? end;
+    if (inviting) {
+      end = _invited.contains(f.id)
+          ? _Tag(text: l.friendsInvited, lit: true)
+          : _Chip(
+              label: l.friendsInvite,
+              quiet: true,
+              onPressed: () async {
+                final sent = await controller.invite(
+                  f.id,
+                  widget.inviteRoomId!,
+                );
+                if (sent && mounted) setState(() => _invited.add(f.id));
+              },
+            );
+    } else if (joinable) {
+      end = _Chip(
+        label: l.friendsJoin,
+        onPressed: () {
+          Navigator.of(context).pop();
+          widget.onJoin(f.presence.code!);
+        },
+      );
+    } else if (f.presence.place == FriendPlace.away) {
+      end = _pinged.contains(f.id)
+          ? _Tag(text: l.friendPingDelivered, lit: true)
+          : _Chip(
+              key: FriendsSheetKeys.ping(f.id),
+              label: l.friendPingAction,
+              quiet: true,
+              onPressed: () => _ping(f.id, f.name, FriendPingKind.letsPlay),
+            );
+    } else {
+      end = null;
+    }
+    return _PersonRow(
+      name: f.name,
+      gender: f.gender,
+      frame: f.frame,
+      plate: f.plate,
+      dot: switch (f.presence.place) {
+        FriendPlace.lobby => colors.accentGold,
+        FriendPlace.playing => colors.accentCrimson,
+        FriendPlace.away => null,
+      },
+      line: switch (f.presence.place) {
+        FriendPlace.lobby => l.friendsInLobby(f.presence.players),
+        FriendPlace.playing => l.friendsPlaying,
+        FriendPlace.away => l.friendsAway,
+      },
+      lit: joinable,
+      end: end,
+      menu: IconButton(
+        key: FriendsSheetKeys.remove(f.id),
+        tooltip: l.friendRemove,
+        visualDensity: VisualDensity.compact,
+        onPressed: () => _confirmRemove(f.id, f.name),
+        icon: const Icon(Icons.more_vert_rounded),
+      ),
+      // S4: the row itself opens «تاريخكم».
+      onTap: inviting
+          ? null
+          : () => showFriendProfileSheet(
+              context,
+              friend: f,
+              onPing: () => _ping(f.id, f.name, FriendPingKind.letsPlay),
+              onRemove: () => _confirmRemove(f.id, f.name),
+            ),
+      tapKey: FriendsSheetKeys.profile(f.id),
+    );
+  }
+
+  /// One player found by search: his @handle and level, where he is, and the
+  /// button his relation to me allows. The row opens his profile.
+  Widget _peopleRow(DirectoryRow row, {required bool inviting}) {
+    final l = context.l10n;
+    final colors = context.colors;
+    final rel = _relNow[row.handle] ?? row.rel;
+    final busy = _handlesBusy.contains(row.handle);
+    final (Color? dot, String? where) = switch (row.presence) {
+      DirectoryPresence.lobby => (colors.accentGold, l.peopleInLobby),
+      DirectoryPresence.playing => (colors.accentCrimson, l.friendsPlaying),
+      DirectoryPresence.online => (colors.accentSage, l.peopleOnline),
+      DirectoryPresence.away => (null, null),
+    };
+    final Widget? end;
+    if (inviting) {
+      end = _handlesInvited.contains(row.handle)
+          ? _Tag(text: l.friendsInvited, lit: true)
+          : _Chip(
+              key: FriendsSheetKeys.peopleInvite(row.handle),
+              label: l.friendsInvite,
+              quiet: true,
+              onPressed: busy ? () {} : () => _inviteHandle(row),
+            );
+    } else {
+      end = switch (rel) {
+        DirectoryRel.friend => _Tag(text: l.peopleFriend, lit: true),
+        DirectoryRel.sent => _Tag(text: l.friendsPending),
+        DirectoryRel.received => _Chip(
+          key: FriendsSheetKeys.peopleAdd(row.handle),
+          label: l.friendsAccept,
+          onPressed: busy ? () {} : () => _askHandle(row),
+        ),
+        DirectoryRel.none when row.canAdd => _Chip(
+          key: FriendsSheetKeys.peopleAdd(row.handle),
+          label: l.friendsAdd,
+          quiet: true,
+          onPressed: busy ? () {} : () => _askHandle(row),
+        ),
+        DirectoryRel.none => null,
+      };
+    }
+    final level = westernDigits(l.councilLevel(row.level));
+    return _PersonRow(
+      name: row.name,
+      gender: row.gender,
+      frame: row.frame,
+      plate: row.plate,
+      dot: dot,
+      handle: row.handle,
+      line: rel == DirectoryRel.received
+          ? l.friendsWantsYou
+          : (where == null ? level : '$level${l.listSeparator}$where'),
+      lit: rel == DirectoryRel.received,
+      end: end,
+      onTap: () => _openProfile(row),
+      tapKey: FriendsSheetKeys.peopleRow(row.handle),
     );
   }
 }
@@ -1032,9 +1320,95 @@ abstract final class FriendsSheetKeys {
   static const clear = ValueKey('friends_search_clear');
   static const list = ValueKey('friends_list');
   static const empty = ValueKey('friends_empty');
+
+  /// People search.
+  static const people = ValueKey('people_results');
+  static const peopleEmpty = ValueKey('people_empty');
+  static const peopleMore = ValueKey('people_more');
+  static Key peopleRow(String handle) => ValueKey('people_row_$handle');
+  static Key peopleAdd(String handle) => ValueKey('people_add_$handle');
+  static Key peopleInvite(String handle) => ValueKey('people_invite_$handle');
 }
 
-/// A small action under a name: bone-filled, or a quiet outline.
+/// A titled group of rows on a raised card, rows split by hairlines.
+class _Section extends StatelessWidget {
+  final String? title;
+  final List<Widget> children;
+
+  /// Something waiting for me (invites, requests, pings): a gold edge.
+  final bool highlight;
+  final Widget? trailing;
+  const _Section({
+    super.key,
+    this.title,
+    required this.children,
+    this.highlight = false,
+    this.trailing,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final s = context.spacing;
+    final type = context.typography;
+    return Padding(
+      padding: EdgeInsets.only(top: s.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (title != null || trailing != null)
+            Padding(
+              padding: EdgeInsetsDirectional.only(start: s.xs, bottom: s.xs),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title ?? '',
+                      style: DeckTokens.meta(type).copyWith(
+                        color: highlight ? colors.accentGold : colors.textMuted,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  ?trailing,
+                ],
+              ),
+            ),
+          if (children.isNotEmpty)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: colors.surfaceRaised,
+                borderRadius: BorderRadius.circular(context.radii.card),
+                border: Border.all(
+                  color: highlight
+                      ? colors.accentGold.withValues(alpha: 0.45)
+                      : colors.borderSubtle,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < children.length; i++) ...[
+                    if (i > 0)
+                      Divider(
+                        height: 1,
+                        thickness: 1,
+                        indent: s.md,
+                        endIndent: s.md,
+                        color: colors.borderSubtle,
+                      ),
+                    children[i],
+                  ],
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A small action: bone-filled, or a quiet outline.
 class _Chip extends StatelessWidget {
   final String label;
   final VoidCallback onPressed;
@@ -1051,6 +1425,7 @@ class _Chip extends StatelessWidget {
     final s = context.spacing;
     const size = Size(0, FriendsTokens.chipHeight);
     final padding = EdgeInsets.symmetric(horizontal: s.md);
+    final text = Text(label, maxLines: 1, overflow: TextOverflow.ellipsis);
     return quiet
         ? OutlinedButton(
             onPressed: onPressed,
@@ -1059,7 +1434,7 @@ class _Chip extends StatelessWidget {
               padding: padding,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
-            child: Text(label),
+            child: text,
           )
         : FilledButton(
             onPressed: onPressed,
@@ -1068,37 +1443,106 @@ class _Chip extends StatelessWidget {
               padding: padding,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
-            child: Text(label),
+            child: text,
           );
   }
 }
 
-class _Row extends StatelessWidget {
+/// A state in place of a button («مستني رده», «اتعزم», «صاحبك»).
+class _Tag extends StatelessWidget {
+  final String text;
+  final bool lit;
+  const _Tag({required this.text, this.lit = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Text(
+      text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: context.typography.caption.copyWith(
+        color: lit ? colors.accentGold : colors.textMuted,
+        fontWeight: FontWeight.w600,
+      ),
+    );
+  }
+}
+
+class _Loading extends StatelessWidget {
+  const _Loading();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.all(context.spacing.lg),
+    child: const Center(child: CircularProgressIndicator()),
+  );
+}
+
+class _Empty extends StatelessWidget {
+  final String text;
+  final String? hint;
+  const _Empty({super.key, required this.text, this.hint});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final type = context.typography;
+    final s = context.spacing;
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: s.md, vertical: s.lg),
+      child: Column(
+        children: [
+          Text(
+            text,
+            textAlign: TextAlign.center,
+            style: type.body.copyWith(color: colors.textSecondary),
+          ),
+          if (hint != null) ...[
+            SizedBox(height: s.xs),
+            Text(
+              hint!,
+              textAlign: TextAlign.center,
+              style: type.caption.copyWith(color: colors.textMuted),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// One person (or group) in a section: picture, name on one line, a status
+/// line, the one action at the end and, when there are several (accept and
+/// decline, the three answers), a row of them under the name.
+class _PersonRow extends StatelessWidget {
   final String name;
   final String gender;
   final String line;
-
-  /// What this row can do, under the name. Empty draws nothing.
-  final List<Widget> chips;
-
-  /// A friend's secondary control (remove), at the end of the row.
+  final String? handle;
+  final Widget? end;
+  final List<Widget> below;
   final Widget? menu;
   final bool lit;
+  final Color? dot;
   final String? frame;
   final String? plate;
-
-  /// The name and avatar open something (a friend's profile), when set.
+  final IconData? icon;
   final VoidCallback? onTap;
   final Key? tapKey;
-  const _Row({
+  const _PersonRow({
     required this.name,
     required this.gender,
     required this.line,
-    this.chips = const [],
+    this.handle,
+    this.end,
+    this.below = const [],
     this.menu,
     this.lit = false,
+    this.dot,
     this.frame,
     this.plate,
+    this.icon,
     this.onTap,
     this.tapKey,
   });
@@ -1108,80 +1552,180 @@ class _Row extends StatelessWidget {
     final colors = context.colors;
     final s = context.spacing;
     final type = context.typography;
-    return Container(
-      padding: EdgeInsets.symmetric(vertical: s.sm),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: colors.borderSubtle)),
+    final picture = icon != null
+        ? SizedBox.square(
+            dimension: FriendsTokens.avatar,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: colors.surfaceOverlay,
+              ),
+              child: Icon(icon, color: colors.textSecondary),
+            ),
+          )
+        : PresenceAvatar(gender: gender, frame: frame, dot: dot, lit: lit);
+    final body = Padding(
+      padding: EdgeInsetsDirectional.fromSTEB(
+        s.md,
+        s.sm,
+        menu == null ? s.md : s.xs,
+        s.sm,
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          InkWell(
-            key: tapKey,
-            onTap: onTap,
-            customBorder: const CircleBorder(),
-            child: CosmeticFrameRing(
-              frame: frame,
-              diameter: FriendsTokens.avatar,
-              child: _avatar(colors),
-            ),
-          ),
+          picture,
           SizedBox(width: s.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                GestureDetector(
-                  onTap: onTap,
-                  behavior: HitTestBehavior.opaque,
-                  child: CosmeticNameplate(
-                    name: name,
-                    plate: plate,
-                    style: type.body.emphasised.copyWith(
-                      color: colors.textPrimary,
-                    ),
+                CosmeticNameplate(
+                  name: name,
+                  plate: plate,
+                  style: type.body.emphasised.copyWith(
+                    color: colors.textPrimary,
                   ),
                 ),
+                if (handle != null)
+                  Text(
+                    '@$handle',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textDirection: TextDirection.ltr,
+                    style: type.caption.copyWith(color: colors.textSecondary),
+                  ),
                 Text(
                   line,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: type.caption.copyWith(
-                    color: lit ? colors.accentGold : colors.textMuted,
+                    color: lit ? colors.accentGold : (dot ?? colors.textMuted),
                   ),
                 ),
-                if (chips.isNotEmpty)
+                if (below.isNotEmpty)
                   Padding(
                     padding: EdgeInsets.only(top: s.xs),
                     child: Wrap(
                       spacing: s.sm,
                       runSpacing: s.xs,
                       crossAxisAlignment: WrapCrossAlignment.center,
-                      children: chips,
+                      children: below,
                     ),
                   ),
               ],
             ),
           ),
+          if (end != null) ...[
+            SizedBox(width: s.sm),
+            ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: PeopleTokens.actionMaxWidth,
+              ),
+              child: end,
+            ),
+          ],
           ?menu,
         ],
       ),
     );
+    if (onTap == null) return body;
+    return InkWell(
+      key: tapKey,
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(context.radii.card),
+      child: body,
+    );
   }
+}
 
-  Widget _avatar(MafiaColors colors) => SizedBox.square(
-    dimension: FriendsTokens.avatar,
-    child: FeatheredArt(
-      feather: Feather.portrait,
-      halo: lit,
-      child: Image.asset(
-        gender == 'female'
-            ? AppCouncilArt.avatarFemale
-            : AppCouncilArt.avatarMale,
-        fit: BoxFit.contain,
-        color: lit ? colors.accentGold : colors.textSecondary,
-        excludeFromSemantics: true,
+/// A titled row of small cards that scrolls sideways.
+class _Carousel extends StatelessWidget {
+  final String title;
+  final List<Widget> cards;
+  const _Carousel({required this.title, required this.cards});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.spacing;
+    final colors = context.colors;
+    return Padding(
+      padding: EdgeInsets.only(top: s.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: EdgeInsetsDirectional.only(start: s.xs, bottom: s.xs),
+            child: Text(
+              title,
+              style: DeckTokens.meta(
+                context.typography,
+              ).copyWith(color: colors.textMuted, fontWeight: FontWeight.w700),
+            ),
+          ),
+          SizedBox(
+            height: PeopleTokens.cardHeight,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: cards.length,
+              separatorBuilder: (_, _) => SizedBox(width: s.sm),
+              itemBuilder: (_, i) => cards[i],
+            ),
+          ),
+        ],
       ),
-    ),
-  );
+    );
+  }
+}
+
+class _PersonCard extends StatelessWidget {
+  final String name;
+  final String gender;
+  final String? frame;
+  final String line;
+  final Widget action;
+  const _PersonCard({
+    required this.name,
+    required this.gender,
+    required this.line,
+    required this.action,
+    this.frame,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final s = context.spacing;
+    final type = context.typography;
+    return Container(
+      width: PeopleTokens.cardWidth,
+      padding: EdgeInsets.all(s.sm),
+      decoration: BoxDecoration(
+        color: colors.surfaceRaised,
+        borderRadius: BorderRadius.circular(context.radii.card),
+        border: Border.all(color: colors.borderSubtle),
+      ),
+      child: Column(
+        children: [
+          PresenceAvatar(gender: gender, frame: frame),
+          SizedBox(height: s.xs),
+          Text(
+            name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: type.body.emphasised.copyWith(color: colors.textPrimary),
+          ),
+          Text(
+            line,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: type.caption.copyWith(color: colors.textMuted),
+          ),
+          const Spacer(),
+          action,
+        ],
+      ),
+    );
+  }
 }

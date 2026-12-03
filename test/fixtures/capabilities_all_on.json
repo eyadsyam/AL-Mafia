@@ -15,8 +15,10 @@
     "fullScreen": {
       "perMatch": {
         "session": true,
+        "lobbyExit": true,
         "gapSeconds": 90,
-        "maxPerMatch": 3
+        "maxPerMatch": 3,
+        "lobbyExitAfterSeconds": 45
       },
       "maxPerDay": 60,
       "gapSeconds": 60
@@ -79,8 +81,10 @@
     "version": 3,
     "perMatch": {
       "session": true,
+      "lobbyExit": true,
       "gapSeconds": 90,
-      "maxPerMatch": 3
+      "maxPerMatch": 3,
+      "lobbyExitAfterSeconds": 45
     },
     "preMatch": true,
     "maxPerDay": 60,

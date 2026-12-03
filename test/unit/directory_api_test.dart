@@ -33,6 +33,54 @@ void main() {
       .body;
 
   group('parsing', () {
+    test('people search: where I stand and whether I can ask', () {
+      final row = DirectoryRow.fromJson({
+        'handle': 'omar_k',
+        'name': 'عمر خالد',
+        'rel': 'received',
+        'canAdd': true,
+      })!;
+      expect(row.rel, DirectoryRel.received);
+      expect(row.canAdd, isTrue);
+      expect(
+        DirectoryRow.fromJson({'handle': 'x', 'rel': 'sent'})!.rel,
+        DirectoryRel.sent,
+      );
+      expect(
+        DirectoryRow.fromJson({'handle': 'x', 'canAdd': false})!.canAdd,
+        isFalse,
+      );
+      // An older server says only «friend»; unknown words read as none.
+      expect(
+        DirectoryRow.fromJson({'handle': 'x', 'friend': true})!.rel,
+        DirectoryRel.friend,
+      );
+      expect(
+        DirectoryRow.fromJson({'handle': 'x', 'rel': 'enemy'})!.rel,
+        DirectoryRel.none,
+      );
+    });
+
+    test('a public profile reads its numbers; an id only when linked', () {
+      final p = PublicProfile.fromJson({
+        'handle': 'omar_k',
+        'name': 'عمر',
+        'level': 4,
+        'state': 'online',
+        'rel': 'none',
+        'canAdd': false,
+        'matches': 12,
+        'wins': 7,
+        'matchesTogether': 2,
+        'since': '2026-10',
+      })!;
+      expect(p.presence, DirectoryPresence.online);
+      expect(p.canAdd, isFalse);
+      expect((p.matches, p.wins, p.matchesTogether), (12, 7, 2));
+      expect(p.userId, isNull);
+      expect(PublicProfile.fromJson({'name': 'x'}), isNull);
+    });
+
     test('a row reads its identity, presence and looks', () {
       final row = DirectoryRow.fromJson({
         'handle': 'sara',
@@ -210,5 +258,18 @@ void main() {
       await api.unregisterPush('tok');
       expect(sent('unregisterPush'), containsPair('token', 'tok'));
     });
+  });
+
+  test('a profile is asked by handle; a refusal is null, not an error', () async {
+    backend.responders['friends'] = (body) => body['action'] == 'profileByHandle'
+        ? {'handle': 'omar_k', 'name': 'عمر', 'rel': 'friend', 'userId': 'u1'}
+        : <String, dynamic>{};
+    final p = await api.profile('omar_k');
+    expect(sent('profileByHandle'), containsPair('handle', 'omar_k'));
+    expect(p!.rel, DirectoryRel.friend);
+    expect(p.userId, 'u1');
+    backend.responders['friends'] =
+        (_) => throw const BackendException('BAD_REQUEST', 'NOT_ALLOWED');
+    expect(await api.profile('ghost'), isNull);
   });
 }

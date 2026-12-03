@@ -3,6 +3,7 @@ import '../../../data/online_match_history.dart';
 import '../../../data/online_session_store.dart';
 import '../../../data/own_vote_log.dart';
 import '../../../data/request_id.dart';
+import '../../../platform/keep_awake.dart';
 
 import 'package:flutter/widgets.dart' hide Alignment;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -688,6 +689,7 @@ class OnlineSession extends Notifier<OnlineSessionState> {
     final observer = _PresenceObserver(transport);
     _lifecycle = observer;
     WidgetsBinding.instance.addObserver(observer);
+    unawaited(keepScreenOn(true));
   }
 
   void _dropLifecycle() {
@@ -695,6 +697,7 @@ class OnlineSession extends Notifier<OnlineSessionState> {
     if (observer == null) return;
     _lifecycle = null;
     WidgetsBinding.instance.removeObserver(observer);
+    unawaited(keepScreenOn(false));
   }
 
   /// The subset of the rules the server needs to know about. Deliberately not
@@ -750,7 +753,7 @@ class _PresenceObserver extends WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     switch (state) {
       case AppLifecycleState.resumed:
-        unawaited(transport.setPresence('connected'));
+        unawaited(transport.resume());
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
       case AppLifecycleState.detached:

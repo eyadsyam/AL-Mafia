@@ -18,6 +18,7 @@ import 'data/player_group_provider.dart';
 import 'data/repository_provider.dart';
 import 'data/whisper_store.dart';
 import 'platform/frame_report.dart';
+import 'platform/monetization/ad_formats.dart' show startAdsAtLaunch;
 import 'platform/crash_reporting.dart';
 import 'data/motion_preference.dart';
 import 'platform/launcher_label.dart';
@@ -84,6 +85,10 @@ Future<void> main() async {
   // The launch reads are independent and each catches its own failure, so
   // they start together: the launch picture stays up for the slowest of them,
   // not for their sum. Push needs only the locale (its channel names).
+  // Ads start while the launch picture is up (owner 2026-11-19): the SDK and
+  // the consent answer are ready by the first menu, so its banner and the
+  // first full-screen ad never wait on them. Never shows anything here.
+  startAdsAtLaunch();
   final storesOpening = openLocalStores();
   final motionLoading = loadReduceMotionPreference();
   final savedLocale = await loadSavedLocale();

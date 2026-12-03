@@ -157,6 +157,14 @@ export function friendsCall(body: Record<string, unknown>, userId: string): Frie
     }
     case "pings":
       return { fn: "friend_pings_inbox", args: { p_user: userId } };
+    // People search: anybody's public profile, by @handle (the leading @ is
+    // optional).
+    case "profileByHandle": {
+      const h = typeof body.handle === "string" ? body.handle.trim().replace(/^@/, "") : "";
+      return handle.test(h)
+        ? { fn: "directory_profile", args: { p_user: userId, p_handle: h } }
+        : null;
+    }
     // S4: a friend's face and our finished-match history.
     case "profile":
       return target ? { fn: "friend_profile", args: { p_user: userId, p_target: target } } : null;

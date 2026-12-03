@@ -14,13 +14,12 @@ begin
   assert (select host_id from public.rooms where id=r)=h, 'a guest leaving moved the host';
   assert (select status from public.rooms where id=r)='lobby', 'a guest leaving closed the room';
 
-  -- The host leaving on purpose closes the room for everybody (owner, 2026-10-30).
-  assert public.leave_room(r,h)='closed';
-  assert (select status from public.rooms where id=r)='finished', 'the host left and the room stayed open';
-  assert (select ended_at from public.rooms where id=r) is not null;
-  assert (select host_id from public.rooms where id=r)=h, 'a closed room changed hands';
+  -- The host leaving hands the lobby on (20261203000100_online_keeps_going).
+  assert public.leave_room(r,h)='left';
+  assert (select status from public.rooms where id=r)='lobby', 'the host left and the lobby closed';
+  assert (select host_id from public.rooms where id=r)=live, 'nobody took the lobby';
 
-  -- The same in a match, with no result and no reward.
+  -- In a match the host leaving is a disconnection, and the match goes on.
   r:=gen_random_uuid();
   insert into public.rooms(id,code,host_id,match_seed,status) values(r,'LLHAAB',h,2,'playing');
   insert into public.room_players(room_id,user_id,name,seat,status,connected,last_seen)
@@ -28,11 +27,12 @@ begin
   insert into public.room_state(room_id,phase,phase_number,public_data) values(r,'discuss',2,'{}');
   assert public.leave_room(r,live)='disconnected', 'a guest leaving a match ends only their seat';
   assert (select status from public.rooms where id=r)='playing';
-  assert public.leave_room(r,h)='closed';
-  assert (select status from public.rooms where id=r)='finished';
+  update public.room_players set status='connected', connected=true where room_id=r and user_id=live;
+  assert public.leave_room(r,h)='disconnected';
+  assert (select status from public.rooms where id=r)='playing', 'the host left and the match ended';
+  assert (select host_id from public.rooms where id=r)=live, 'nobody took the match';
   assert (select public_data->>'outcome' from public.room_state where room_id=r) is null,
-    'closing invented a winner';
-  assert not exists(select 1 from public.wallet_ledger where source_room=r), 'closing granted a reward';
+    'leaving invented a winner';
 end $$;
-select 'PASS host leaving closes the room' as result;
+select 'PASS host leaving hands the room on' as result;
 rollback;

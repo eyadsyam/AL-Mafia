@@ -130,8 +130,11 @@ void main() {
       ),
     );
     expect(await attempt(c), isNot(AppOpenVerdict.show));
-    expect(ads.loads, 0);
     expect(ads.shows, 0);
+    // The device did not know yet: the early request may have gone, but
+    // the ad is thrown away, never kept for a return.
+    expect(ads.discards, greaterThan(0));
+    expect(ads.preloads, 0);
   });
 
   test('busy from the start (a room, a match) loads nothing', () async {
@@ -160,12 +163,12 @@ void main() {
     ).timeout(AdTokens.appOpenLoadTimeout + const Duration(seconds: 2));
     expect(verdict, AppOpenVerdict.notLoaded);
     expect(ads.shows, 0);
-    expect(ads.discards, greaterThan(0));
-    expect(
-      ads.preloads,
-      1,
-      reason: 'the next return gets an ad loaded in the background',
-    );
+    // 2026-11-19: the cold-start ad was asked for at once and keeps loading;
+    // when it comes it is the next return's, so nothing is thrown away and
+    // no second request is made.
+    expect(ads.loads, 1);
+    expect(ads.discards, 0);
+    expect(ads.preloads, 0);
   });
 
   test('after an ad is shown, the next return\'s ad loads behind it', () async {

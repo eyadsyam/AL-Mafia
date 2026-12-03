@@ -125,6 +125,7 @@ class OnlineTableFlow extends ConsumerStatefulWidget {
   static const Key confirmAction = ValueKey('table_confirm');
   static const Key hostAdvance = ValueKey('table_host_advance');
   static const Key closeRoomConfirm = ValueKey('table_close_room_confirm');
+  static const Key hostLeaveOnly = ValueKey('table_host_leave_only');
   static const Key abstain = ValueKey('table_abstain');
   static const Key readyToVote = ValueKey('table_ready_to_vote');
   static const Key whisperButton = ValueKey('table_whisper');
@@ -1526,13 +1527,27 @@ class _OnlineTableFlowState extends ConsumerState<OnlineTableFlow>
                   body: context.l10n.onlineHostExitBody,
                   onDismiss: () => setState(() => _closing = false),
                   actions: [
-                    // Owner, 2026-10-30: the host leaving ends it for everybody.
+                    // 2026-12-03: leaving hands the match on; closing it on
+                    // everybody is a second, separate choice.
                     SceneAction(
-                      key: OnlineTableFlow.closeRoomConfirm,
-                      label: context.l10n.onlineCloseRoomConfirm,
+                      key: OnlineTableFlow.hostLeaveOnly,
+                      label: context.l10n.onlineHostLeaveOnly,
                       emphasised: true,
                       onTap: () async {
                         setState(() => _closing = false);
+                        await ref.read(onlineSessionProvider.notifier).leave();
+                        if (mounted) widget.onExit();
+                      },
+                    ),
+                    SceneAction(
+                      key: OnlineTableFlow.closeRoomConfirm,
+                      label: context.l10n.onlineCloseRoomConfirm,
+                      onTap: () async {
+                        setState(() => _closing = false);
+                        await ref
+                            .read(onlineSessionProvider)
+                            .transport
+                            ?.closeRoom();
                         await ref.read(onlineSessionProvider.notifier).leave();
                         if (mounted) widget.onExit();
                       },

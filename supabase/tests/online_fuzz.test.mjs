@@ -106,11 +106,13 @@ async function playOne(h, seed) {
   let lastNumber = 0; let lastPhase = null;
   // Chaos, chosen per match so matches differ in what goes wrong, not only in who is dealt what:
   //   a guest whose phone dies (struck by age_presence past 90 s), the host
-  //   leaving for good (the room closes for everybody, owner 2026-10-30), and
-  //   two members asking the same phase to end at the same moment.
+  //   leaving for good (the next connected seat takes the room and the match
+  //   goes on, 20261203000100_online_keeps_going), and two members asking the
+  //   same phase to end at the same moment.
   const strikeAt = r.chance(0.35) ? 2 + r.int(12) : -1;
-  const hostLeavesAt = r.chance(0.06) ? 3 + r.int(15) : -1;
+  const hostLeavesAt = r.chance(0.2) ? 3 + r.int(15) : -1;
   const doubleTap = r.chance(0.5);
+  let hostSeat = 0;
   for (let step = 0; step < STEP_GUARD; step++) {
     await fresh();
     const s = await state();
@@ -144,19 +146,25 @@ async function playOne(h, seed) {
     if (s.public_data?.revote) saw('revote');
     if (s.public_data?.silencedSeat != null || s.public_data?.morning?.silencedSeat != null) saw('silenced');
 
-    if (step === hostLeavesAt && s.phase !== 'result') {
+    if (step === hostLeavesAt && hostSeat === 0 && s.phase !== 'result' && !outcome) {
+      const old = players.find((p) => p.seat === 0);
       const left = await call('leave_room', 0, { roomId });
       if (left.status !== 200) fail(`host could not leave: ${JSON.stringify(left.json)}`);
-      const room = (await h.sql('select status from rooms where id=$1', [roomId])).rows[0];
-      if (room.status !== 'finished') fail(`host left, room still ${room.status}`);
-      const after = await call('submit_vote', r.pick(living.filter((p) => p.seat !== 0)).seat, { roomId, targetSeat: 0 });
-      if (after.status === 200) fail('a closed room took a vote');
+      const room = (await h.sql('select status,host_id from rooms where id=$1', [roomId])).rows[0];
+      if (room.status !== 'playing') fail(`host left, room ${room.status}`);
+      const heir = players.find((p) => p.user_id === room.host_id);
+      if (!heir || heir.seat === 0) fail('host left and nobody took the room');
+      hostSeat = heir.seat;
+      // Gone for good: past 90 s the old host is struck like any absent seat.
+      await h.sql("update room_players set last_seen=now()-interval '2 minutes' where room_id=$1 and seat=0", [roomId]);
+      await h.sql("insert into room_presence(room_id,user_id,heard_at) values($1,$2,now()-interval '2 minutes') on conflict (room_id,user_id) do update set heard_at=excluded.heard_at", [roomId, old.user_id]).catch(() => {});
+      await h.sql('select public.age_presence()');
       saw('chaos:host left');
-      return { seed, n, steps: step, outcome: 'closed', trail };
+      continue;
     }
     // Only while the match is undecided: once it is won nobody is struck (age_presence).
     if (step === strikeAt && s.phase !== 'reveal' && !outcome) {
-      const guests = living.filter((p) => p.seat !== 0);
+      const guests = living.filter((p) => p.seat !== hostSeat);
       if (guests.length > 2) {
         const gone = r.pick(guests);
         await h.sql("update room_players set status='left',connected=false,last_seen=now()-interval '2 minutes' where room_id=$1 and seat=$2", [roomId, gone.seat]);
@@ -242,13 +250,13 @@ async function playOne(h, seed) {
     // the day's confrontation (a confrontation only when there is a real fact
     // to confront, else the discussion). Sometimes two ask at once.
     if (s.phase === 'morning' && !outcome && r.chance(0.6)) {
-      const asks = doubleTap ? [0, r.pick(living).seat] : [0];
+      const asks = doubleTap ? [hostSeat, r.pick(living).seat] : [hostSeat];
       const res = await Promise.all(asks.map((seat) => call('generate_confrontation', seat, { roomId })));
       const opened = res.filter((x) => x.status === 200);
       if (opened.length > 1) fail('the day opened twice');
       const next = await state();
       if (next.phase === 'confront') saw('phase:confront');
-      if (next.phase === s.phase && next.phase_number === s.phase_number && !opened.length && !players.find((p) => p.seat === 0)?.alive) {
+      if (next.phase === s.phase && next.phase_number === s.phase_number && !opened.length && !players.find((p) => p.seat === hostSeat)?.alive) {
         await expire();
         await call('generate_confrontation', r.pick(living).seat, { roomId });
       }
@@ -290,7 +298,7 @@ test(`${MATCHES} random online matches keep every invariant and finish`, { timeo
     }
     console.log(`online fuzz: ${MATCHES} matches, outcomes ${JSON.stringify(outcomes)}`);
     console.log(`reached: ${JSON.stringify(Object.fromEntries([...seen].sort()))}`);
-    for (const k of ['phase:opening', 'phase:verdict', 'elder revealed', 'revote', 'role:sniper', 'role:silencer', 'chaos:guest struck', 'chaos:double resolve', 'whisper sent', 'phase:confront', 'silenced']) {
+    for (const k of ['phase:opening', 'phase:verdict', 'elder revealed', 'revote', 'role:sniper', 'role:silencer', 'chaos:guest struck', 'chaos:host left', 'chaos:double resolve', 'whisper sent', 'phase:confront', 'silenced']) {
       if (MATCHES >= 50) assert.ok(seen.get(k) > 0, `the run never reached ${k}`);
     }
     assert.ok(outcomes.town > 0 && outcomes.mafia > 0, `one side never wins: ${JSON.stringify(outcomes)}`);

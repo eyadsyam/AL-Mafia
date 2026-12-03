@@ -126,6 +126,7 @@ class LobbyScreen extends ConsumerStatefulWidget {
   static const Key leaveButton = ValueKey('lobby_leave');
   static const Key settingsButton = ValueKey('lobby_settings');
   static const Key closeRoomConfirm = ValueKey('lobby_close_room_confirm');
+  static const Key hostLeaveOnly = ValueKey('lobby_host_leave_only');
   static const Key headphonesWarning = ValueKey('lobby_headphones');
   static const Key copyButton = ValueKey('lobby_copy');
   static const Key shareButton = ValueKey('lobby_share');
@@ -1116,13 +1117,25 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen>
               body: l10n.onlineHostExitBody,
               onDismiss: () => setState(() => _closing = false),
               actions: [
-                // Owner, 2026-10-30: the host leaving ends it for everybody.
+                // 2026-12-03: leaving hands the room on (the server picks
+                // the next seat); closing it on everybody is a second,
+                // separate choice.
                 SceneAction(
-                  key: LobbyScreen.closeRoomConfirm,
-                  label: l10n.onlineCloseRoomConfirm,
+                  key: LobbyScreen.hostLeaveOnly,
+                  label: l10n.onlineHostLeaveOnly,
                   emphasised: true,
                   onTap: () async {
                     setState(() => _closing = false);
+                    await ref.read(onlineSessionProvider.notifier).leave();
+                    if (mounted) widget.onLeave();
+                  },
+                ),
+                SceneAction(
+                  key: LobbyScreen.closeRoomConfirm,
+                  label: l10n.onlineCloseRoomConfirm,
+                  onTap: () async {
+                    setState(() => _closing = false);
+                    await session.transport?.closeRoom();
                     await ref.read(onlineSessionProvider.notifier).leave();
                     if (mounted) widget.onLeave();
                   },

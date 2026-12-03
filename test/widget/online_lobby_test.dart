@@ -83,18 +83,46 @@ void main() {
   }
 
   group('S-21 the lobby', () {
-    testWidgets('host exit asks first, and leaving is the whole answer', (
+    testWidgets('host exit asks first: leave and hand it on, or close it', (
       tester,
     ) async {
       final container = containerWith();
       await pumpLobby(tester, container);
       await tester.tap(find.byKey(LobbyScreen.leaveButton));
       await tester.pump();
-      // One way out, and it says what it does; nothing has left yet.
+      // Two ways out, each saying what it does; nothing has left yet.
+      expect(find.byKey(LobbyScreen.hostLeaveOnly), findsOneWidget);
       expect(find.byKey(LobbyScreen.closeRoomConfirm), findsOneWidget);
       expect(find.text(arStrings.onlineHostExitBody), findsOneWidget);
       expect(backend.called('leave_room'), isFalse);
       expect(backend.called('close_room'), isFalse);
+    });
+
+    testWidgets(
+      'a host leaving hands the room on; closing is the other button',
+      (tester) async {
+        final container = containerWith();
+        await pumpLobby(tester, container);
+        await tester.tap(find.byKey(LobbyScreen.leaveButton));
+        await tester.pump();
+        await tester.tap(find.byKey(LobbyScreen.hostLeaveOnly));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump();
+        expect(backend.called('leave_room'), isTrue);
+        expect(backend.called('close_room'), isFalse);
+      },
+    );
+
+    testWidgets('closing it on everybody closes the room', (tester) async {
+      final container = containerWith();
+      await pumpLobby(tester, container);
+      await tester.tap(find.byKey(LobbyScreen.leaveButton));
+      await tester.pump();
+      await tester.tap(find.byKey(LobbyScreen.closeRoomConfirm));
+      await tester.pump();
+      expect(backend.called('close_room'), isTrue);
     });
 
     for (final size in [

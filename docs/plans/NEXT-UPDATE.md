@@ -17,6 +17,11 @@ Small follow-ups ride with the next planned update (no extra version).
 | Friend profile numbers | Cover only what council_match_records keeps (about 21 days) |
 | Device check | 1.7.0 not yet seen on the emulator (low RAM); check the queue, Game Night line, friends tabs and Elder reveal on a phone |
 | public_room_pace.sql on live | Not run on live (its fixture inserts a second system room); PGlite PASS |
+| People search | Server live 2026-11-19 (20261119002500, `friends` deployed): any part of a name or @handle, best first; rows say friend / sent / received / none and whether a request can go; `profileByHandle` opens anybody's public profile. The app half (search inside the friends sheet, the profile sheet, the reworked lists) ships with the next update |
+| Ads, measured | AdMob 11-12..18: 1,092 requests, 206 shown, 46% filled; the online result interstitial loaded 154 times and showed 9; the app-open units asked for nothing all week. ~100 rooms a week, 2 matches finished: players wait in lobbies and on menus |
+| Ads, fixed | Server live: lobby-exit break (20261119002600), app-open on return after 15 min (was 60). App, next update: ads SDK starts under the launch picture, the cold-start app-open ad is asked for at once (not after the server's answer) and a late one serves the next return; new-player grace is the first 10 minutes, not «until a finished match» (which never came for most); the first pre-match ad is skipped only when this launch already showed one; a native card on the online screen |
+| Online rework (2026-12-03) | Plan: docs/plans/ONLINE-REWORK-PLAN.md. Server live: the host leaving or going quiet hands the room on (nothing closes but «اقفلها على الكل»), lobby seats wait 5 min, the queue confirms whoever is looking, every match counted (`online_match`). App, next update: 15 s call timeout, 5xx = unreachable, resync on resume, screen kept on in a match (`wakelock_plus`, needs a device build check), voice stops with the room, host exit sheet with two buttons, true copy |
+| Ads, owner | Mediation partners (more fill than 46%) need accounts only the owner can open; web ads are still the house banner until a web AdSense unit exists |
 
 ## After rollout
 

@@ -36,8 +36,10 @@ begin
   select lobby_revision,settings into rev,settings_before from public.rooms where id=rid;
   update public.room_players set connected=false,status='away',
       last_seen=now()-interval '5 minutes' where room_id=rid and user_id=u[1];
-  assert public.migrate_host(rid,u[2])=u[1],'a claim moved the host';
-  assert (select host_id from public.rooms where id=rid)=u[1];
+  -- A host gone five minutes is replaced on a claim (online_keeps_going).
+  assert public.migrate_host(rid,u[2])=u[2],'a claim did not move a silent host';
+  assert (select host_id from public.rooms where id=rid)=u[2];
+  update public.rooms set host_id=u[1] where id=rid;
   assert (select settings from public.rooms where id=rid)=settings_before,'configuration survives';
   assert (select lobby_revision from public.rooms where id=rid)=rev,'a claim is not a new proposition';
   assert (select count(*) from public.room_players where room_id=rid and lobby_ready)=4,
@@ -110,7 +112,7 @@ begin
   assert refused,'a join after the deal is refused';
   assert (select count(*) from public.room_players where room_id=rid)=5;
 
-  -- ── The host gone in any phase closes the room, and the phase stays as it was.
+  -- ── The host gone in any phase hands the room on, and the phase stays as it was.
   foreach ph in array array['reveal','night','morning','opening','confront','discuss',
       'defense','vote','verdict','result'] loop
     rid:=pg_temp.hc_room('HP'||substr('ABCDEFGHJKLMN',1+(select count(*)::int
@@ -120,10 +122,10 @@ begin
     update public.room_state set phase=ph,phase_number=3 where room_id=rid;
     select phase,phase_number into phase_before,number_before from public.room_state where room_id=rid;
     update public.room_players set connected=false,status='left' where room_id=rid and user_id=u[1];
-    assert (select host_id from public.rooms where id=rid)=u[1],'somebody inherited in '||ph;
+    assert (select host_id from public.rooms where id=rid)=u[2],'nobody took the room in '||ph;
     assert (select phase=phase_before and phase_number=number_before from public.room_state
       where room_id=rid),'phase moved in '||ph;
-    assert (select status from public.rooms where id=rid)='finished','room stayed open in '||ph;
+    assert (select status from public.rooms where id=rid)='playing','room closed in '||ph;
   end loop;
 
   -- ── Flag off: the old start path is unchanged by any of this.

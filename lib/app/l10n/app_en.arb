@@ -1,6 +1,7 @@
 {
-  "onlineHostExitTitle": "Leave and close the room?",
-  "onlineHostExitBody": "The room closes for everybody and the match ends with no result.",
+  "onlineHostExitTitle": "Leave the room?",
+  "onlineHostExitBody": "If you leave, the match goes on and the next player becomes host. If you close it, it closes for everybody with no result.",
+  "onlineHostLeaveOnly": "Leave, they play on",
   "voiceEnablePlayback": "Enable audio",
   "onlineHistoryLabel": "Online match",
   "onlineMatchMeta": "{players} players · day {day}",
@@ -760,7 +761,7 @@
   "onlineMatch": "Play online",
   "onlineCreateRoom": "Create a room",
   "onlineQuickMatch": "Play with people now",
-  "onlineQuickMatchHint": "We'll seat you in a public room with people waiting, or open one for you.",
+  "onlineQuickMatchHint": "We'll seat you in a public room with people waiting, or queue you until there are enough.",
   "onlineJoinRoom": "Join a room",
   "onlineCreateRoomHint": "You get a code to send the others",
   "onlineJoinRoomHint": "Somebody sent you a code?",
@@ -941,7 +942,7 @@
   },
   "onlineCloseRoom": "Close the room",
   "onlineCloseRoomBody": "This ends the match for everyone in the room. Are you sure?",
-  "onlineCloseRoomConfirm": "Leave and close the room",
+  "onlineCloseRoomConfirm": "Close it for everybody",
   "onlineRoomClosed": "The host closed the room",
   "onlineKick": "Remove",
   "onlineMute": "Mute",
@@ -3448,6 +3449,7 @@
   "errOffline": "Cannot reach the server right now. Check your connection and try again.",
   "errRetry": "Try again",
   "errRateLimited": "Too many requests too fast. Wait a little and try again.",
+  "errRoundClosed": "That round is over. Stay in the queue for the next one.",
   "errGeneric": "Something went wrong on our side. Try again in a moment.",
   "errSession": "Your session ended. Close the game and open it again.",
   "errCoins": "You do not have enough coins.",
@@ -4740,7 +4742,7 @@
   "profileAccountGoogle": "Signed in with Google",
   "profileAccountEmail": "Signed in with email",
   "friendsSheetTitle": "Friends",
-  "friendsSearchHint": "Search by name or code",
+  "friendsSearchHint": "Search any player by name or username",
   "friendsRequestsCount": "Friend requests ({count})",
   "@friendsRequestsCount": {
     "placeholders": {
@@ -5142,7 +5144,7 @@
       }
     }
   },
-  "onlineRoomClosedByHost": "The room closed because the host left.",
+  "onlineRoomClosedByHost": "The host closed the room.",
   "firstRunAccountTitle": "Sign in so your name and coins stay with you",
   "firstRunAccountNote": "Had an account before? You come back under your old name, no questions asked.",
   "firstRunGuestPlain": "Play as a guest, no account",
@@ -5212,6 +5214,8 @@
     }
   },
   "queueCanClose": "You can close the app. We'll notify you as soon as the room is full.",
+  "queueKeepOpen": "Keep the app open, or turn on notifications so we can tell you when the room is full.",
+  "queueTurnOnPush": "Turn on notifications",
   "queueInvite": "Invite your friends",
   "queueLeave": "Leave the queue",
   "queueReadyTitle": "The room is full!",
@@ -5409,5 +5413,36 @@
       }
     }
   },
-  "friendShareActivity": "My news shows to my friends"
+  "friendShareActivity": "My news shows to my friends",
+  "peopleTitle": "Players",
+  "peopleMore": "Show more",
+  "peopleFailed": "Search isn't working right now, try again",
+  "peopleOnline": "Online now",
+  "peopleInLobby": "In a room now",
+  "peopleFriend": "Friend",
+  "peopleRequestSent": "Friend request sent to {name}",
+  "@peopleRequestSent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "peopleNowFriends": "You and {name} are friends now",
+  "@peopleNowFriends": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "friendsEmptyHint": "Type a friend's name above and send a request",
+  "crewEmpty": "Make a crew of your friends and invite them all in one tap",
+  "profileAddFriend": "Send a friend request",
+  "profileRequestSent": "Request sent · waiting for an answer",
+  "profileAcceptRequest": "Accept the friend request",
+  "profileClosed": "Not taking friend requests right now",
+  "profileMatches": "online matches",
+  "profileWins": "wins",
+  "profileUnavailable": "This profile isn't available"
 }

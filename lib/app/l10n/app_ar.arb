@@ -1,6 +1,7 @@
 {
-  "onlineHostExitTitle": "هتخرج وتقفل الأوضة؟",
-  "onlineHostExitBody": "الأوضة هتتقفل على الكل والماتش هيخلص من غير نتيجة.",
+  "onlineHostExitTitle": "هتخرج من الأوضة؟",
+  "onlineHostExitBody": "لو خرجت الماتش هيكمل، والهوست هيروح للي بعدك. ولو قفلتها هتتقفل على الكل من غير نتيجة.",
+  "onlineHostLeaveOnly": "اخرج وسيبهم يكملوا",
   "voiceEnablePlayback": "تشغيل الصوت",
   "onlineHistoryLabel": "ماتش أونلاين",
   "onlineMatchMeta": "{players} لاعبين · اليوم {day}",
@@ -643,7 +644,7 @@
   "onlineMatch": "العب أونلاين",
   "onlineCreateRoom": "اعمل أوضة",
   "onlineQuickMatch": "العب مع ناس دلوقتي",
-  "onlineQuickMatchHint": "هندخلك أوضة عامة فيها ناس مستنية، أو نفتحلك واحدة",
+  "onlineQuickMatchHint": "هندخلك أوضة عامة فيها ناس مستنية، أو نحطك في الطابور لحد ما يكمل العدد",
   "onlineJoinRoom": "ادخل أوضة",
   "onlineCreateRoomHint": "هتاخد كود وتبعته للباقي",
   "onlineJoinRoomHint": "معاك كود من حد؟",
@@ -756,7 +757,7 @@
   "onlineNewHost": "{name} بقى الهوست",
   "onlineCloseRoom": "اقفل الأوضة",
   "onlineCloseRoomBody": "الأوضة هتقفل لكل اللي فيها. أكيد؟",
-  "onlineCloseRoomConfirm": "اخرج واقفل الأوضة",
+  "onlineCloseRoomConfirm": "اقفلها على الكل",
   "onlineRoomClosed": "الهوست قفل الأوضة",
   "onlineKick": "اطرد",
   "onlineMute": "اكتم",
@@ -2411,6 +2412,7 @@
   "errOffline": "مفيش اتصال بالسيرفر دلوقتي. اتأكد إن النت شغال وجرّب تاني.",
   "errRetry": "جرّب تاني",
   "errRateLimited": "بتعمل حاجات كتير بسرعة. استنى شوية وجرّب تاني.",
+  "errRoundClosed": "الجولة دي خلصت. خليك في الطابور واستنى اللي جاية.",
   "errGeneric": "حصلت مشكلة عندنا. جرّب تاني كمان شوية.",
   "errSession": "الجلسة خلصت. اقفل اللعبة وافتحها تاني.",
   "errCoins": "رصيدك مش كفاية.",
@@ -3465,7 +3467,7 @@
   "profileAccountGoogle": "متسجّل بجوجل",
   "profileAccountEmail": "متسجّل بالإيميل",
   "friendsSheetTitle": "الأصحاب",
-  "friendsSearchHint": "دوّر على اسم أو كود",
+  "friendsSearchHint": "دوّر على أي لاعب بالاسم أو اليوزرنيم",
   "friendsRequestsCount": "طلبات صداقة ({count})",
   "@friendsRequestsCount": {
     "placeholders": {
@@ -3839,7 +3841,7 @@
       }
     }
   },
-  "onlineRoomClosedByHost": "الأوضة اتقفلت لأن الهوست خرج.",
+  "onlineRoomClosedByHost": "الهوست قفل الأوضة.",
   "firstRunAccountTitle": "ادخل بحسابك عشان اسمك وفلوسك يفضلوا معاك",
   "firstRunAccountNote": "لو عندك حساب قبل كده، هتدخل باسمك القديم على طول، من غير ما نسألك تاني.",
   "firstRunGuestPlain": "العب كضيف من غير حساب",
@@ -3895,6 +3897,8 @@
     }
   },
   "queueCanClose": "تقدر تقفل التطبيق. هنبعتلك أول ما الأوضة تكمل.",
+  "queueKeepOpen": "خلي التطبيق مفتوح، أو شغّل الإشعارات علشان نبلغك أول ما الأوضة تكمل.",
+  "queueTurnOnPush": "شغّل الإشعارات",
   "queueInvite": "ادعي صحابك",
   "queueLeave": "اخرج من الطابور",
   "queueReadyTitle": "الأوضة كملت!",
@@ -4092,5 +4096,36 @@
       }
     }
   },
-  "friendShareActivity": "أخباري تظهر لأصحابي"
+  "friendShareActivity": "أخباري تظهر لأصحابي",
+  "peopleTitle": "لاعيبة في اللعبة",
+  "peopleMore": "اعرض أكتر",
+  "peopleFailed": "البحث مش شغال دلوقتي، جرّب تاني",
+  "peopleOnline": "أونلاين دلوقتي",
+  "peopleInLobby": "في روم دلوقتي",
+  "peopleFriend": "صاحبك",
+  "peopleRequestSent": "اتبعت طلب صداقة لـ{name}",
+  "@peopleRequestSent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "peopleNowFriends": "إنت و{name} بقيتوا أصحاب",
+  "@peopleNowFriends": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "friendsEmptyHint": "اكتب اسم صاحبك فوق وابعتله طلب صداقة",
+  "crewEmpty": "اعمل شلة من أصحابك واعزمهم كلهم بضغطة",
+  "profileAddFriend": "ابعتله طلب صداقة",
+  "profileRequestSent": "الطلب اتبعت · مستني رده",
+  "profileAcceptRequest": "اقبل طلب الصداقة",
+  "profileClosed": "مش بيستقبل طلبات صداقة دلوقتي",
+  "profileMatches": "ماتش أونلاين",
+  "profileWins": "مكسب",
+  "profileUnavailable": "البروفايل ده مش متاح"
 }

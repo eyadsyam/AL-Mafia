@@ -2363,7 +2363,11 @@ abstract final class CouncilLifeTokens {
 abstract final class AdTokens {
   /// An app-open ad not loaded within this is skipped: the player is never
   /// kept waiting on the launch screen for an ad.
-  static const appOpenLoadTimeout = Duration(seconds: 3);
+  static const appOpenLoadTimeout = Duration(seconds: 4);
+
+  /// The cold-start ad asked for while the launch picture is up keeps
+  /// loading this long; one that misses the launch serves the next return.
+  static const appOpenEarlyLoad = Duration(seconds: 15);
 
   /// Floors the server may only widen: 20 minutes between app-open ads, 15
   /// minutes away before a return may show one, and a loaded ad is stale
@@ -2418,6 +2422,13 @@ abstract final class AdTokens {
   /// Menu time without any full-screen ad before a session interstitial may
   /// follow a navigation between menus; the server may only lengthen it.
   static const sessionInterstitialAfter = Duration(minutes: 3);
+
+  /// The lobby-exit break: a lobby waited in at least this long (the server
+  /// may only widen it), and a brand-new player's first minutes, which see no
+  /// automatic ad before a match.
+  static const lobbyExitAfter = Duration(seconds: 20);
+  static const newPlayerGrace = Duration(minutes: 10);
+  static const lobbyExitPoll = Duration(milliseconds: 200);
 
   /// The banner's thin frame and the gap that keeps it clear of any button.
   static const bannerFrame = 1.0;
@@ -2807,6 +2818,29 @@ abstract final class FriendsTokens {
   /// D5: while the online door is on screen and the app is in front, lobby
   /// invites are asked for this often. Nothing is asked in the background.
   static const Duration inviteRefresh = Duration(seconds: 20);
+}
+
+/// People search and the friends lists (`lib/ui/social/friends.dart`,
+/// `player_profile_sheet.dart`).
+abstract final class PeopleTokens {
+  /// Typing stops this long before the server is asked.
+  static const Duration searchDebounce = Duration(milliseconds: 350);
+
+  /// The server answers names of at least this many letters.
+  static const int searchMinLetters = 2;
+
+  static const double profileAvatar = 76.0;
+
+  /// The «where he is» dot: this share of the avatar, ringed by the card.
+  static const double dotShare = 0.28;
+  static const double dotRing = 2.0;
+
+  /// «لعبت معاهم قريب» / «ناس ممكن تعرفهم»: a row of small cards.
+  static const double cardWidth = 128.0;
+  static const double cardHeight = 176.0;
+
+  /// The action at the end of a row never squeezes the name below this.
+  static const double actionMaxWidth = 120.0;
 }
 
 /// Accounts (`lib/ui/account/account_sheet.dart`).
@@ -3677,6 +3711,9 @@ abstract final class NetworkTokens {
   static const Duration initialBackoff = Duration(seconds: 1);
   // Longest wait between reconnect attempts.
   static const Duration maximumBackoff = Duration(seconds: 30);
+  // Longest wait for one server call before it counts as no connection: a
+  // stalled request used to leave every online button disabled for good.
+  static const Duration callTimeout = Duration(seconds: 15);
 }
 
 /// Durations for visible day timers.

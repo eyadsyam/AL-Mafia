@@ -14,6 +14,7 @@
  *   privacy { whoCanAdd?, showOnline?, searchable? }   S6
  *   ping { userId, kind } / pings          S3: «يلا نلعب؟» and its answers
  *   profile { userId }                     S4: a friend's finished-match history
+ *   profileByHandle { handle }             anybody's public profile (people search)
  *   feed / react { activityId, emoji }     news tab: my week, the board, friends' wins
  *   groupSave { id?, name, members } / groupDelete { id } / inviteGroup { groupId, roomId }
  * Routing and validation: _shared/friends_actions.ts. All rules live in SQL

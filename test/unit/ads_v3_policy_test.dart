@@ -22,6 +22,7 @@ const _all = InterstitialRules(
   preMatch: true,
   passAndPlay: true,
   session: true,
+  lobbyExit: true,
   maxPerDay: AdTokens.fullScreenMaxPerDay,
   gap: AdTokens.fullScreenMinGap,
   afterReward: Duration(minutes: 3),
@@ -50,6 +51,7 @@ void main() {
     bool firstOfLaunch = false,
     bool gameplay = false,
     int menuMs = 0,
+    int lobbyMs = _minute,
     ResultExit exit = ResultExit.homeAfterCompleted,
   }) => decideInterstitial(
     rules: rules,
@@ -63,6 +65,7 @@ void main() {
     firstMatchOfLaunch: firstOfLaunch,
     gameplay: gameplay,
     menuMs: menuMs,
+    lobbyMs: lobbyMs,
   );
 
   const fiveMinutes = 3 * _minute; // AdTokens.sessionInterstitialAfter
@@ -102,6 +105,113 @@ void main() {
       expect(
         decide(AdPlacement.session, rules: onlyPre, menuMs: fiveMinutes),
         InterstitialVerdict.off,
+      );
+    });
+  });
+
+  group('lobby exit (2026-11-19)', () {
+    test('only when the server allows it and the lobby was waited in', () {
+      const noLobbyExit = InterstitialRules(
+        enabled: true,
+        preMatch: true,
+        session: true,
+        maxPerDay: AdTokens.fullScreenMaxPerDay,
+        gap: AdTokens.fullScreenMinGap,
+        afterReward: Duration(minutes: 3),
+        graceMatches: 1,
+      );
+      expect(
+        decide(AdPlacement.lobbyExit, rules: noLobbyExit),
+        InterstitialVerdict.off,
+      );
+      expect(
+        decide(AdPlacement.lobbyExit, lobbyMs: 10 * _second),
+        InterstitialVerdict.notDue,
+      );
+      expect(decide(AdPlacement.lobbyExit), InterstitialVerdict.show);
+      // The global pacing and the room rule still hold.
+      expect(
+        decide(AdPlacement.lobbyExit, gameplay: true),
+        InterstitialVerdict.busy,
+      );
+      expect(
+        decide(AdPlacement.lobbyExit, adFree: true),
+        InterstitialVerdict.adFree,
+      );
+      final justShown = played(3).shown(noon - 30 * _second);
+      expect(
+        decide(AdPlacement.lobbyExit, ledger: justShown),
+        InterstitialVerdict.tooSoon,
+      );
+    });
+
+    test('the server sends it inside perMatch; an older answer has none', () {
+      final rules = InterstitialRules.fromJson({
+        'enabled': true,
+        'perMatch': {
+          'maxPerMatch': 3,
+          'gapSeconds': 90,
+          'lobbyExit': true,
+          'lobbyExitAfterSeconds': 45,
+        },
+      });
+      expect(rules.lobbyExit, isTrue);
+      expect(rules.lobbyExitAfter, const Duration(seconds: 45));
+      expect(rules.anyPlacement, isTrue);
+      final older = InterstitialRules.fromJson({
+        'enabled': true,
+        'perMatch': {'maxPerMatch': 3, 'gapSeconds': 90},
+      });
+      expect(older.lobbyExit, isFalse);
+      // Never shorter than the floor.
+      final tooShort = InterstitialRules.fromJson({
+        'perMatch': {'lobbyExit': true, 'lobbyExitAfterSeconds': 1},
+      });
+      expect(tooShort.lobbyExitAfter, AdTokens.lobbyExitAfter);
+    });
+
+    test('a player who never finished a match leaves the grace after his '
+        'first minutes', () {
+      final firstVisit = InterstitialLedger.empty.seen(noon);
+      expect(
+        decide(AdPlacement.preMatch, ledger: firstVisit),
+        InterstitialVerdict.grace,
+      );
+      expect(
+        decide(AdPlacement.lobbyExit, ledger: firstVisit),
+        InterstitialVerdict.grace,
+      );
+      final later = noon + AdTokens.newPlayerGrace.inMilliseconds;
+      for (final p in [
+        AdPlacement.preMatch,
+        AdPlacement.lobbyExit,
+        AdPlacement.passAndPlayDeal,
+      ]) {
+        expect(
+          decide(p, ledger: firstVisit, now: later),
+          InterstitialVerdict.show,
+          reason: '$p',
+        );
+      }
+      expect(
+        decide(
+          AdPlacement.session,
+          ledger: firstVisit,
+          now: later,
+          menuMs: fiveMinutes,
+        ),
+        InterstitialVerdict.show,
+      );
+      // After a match still waits for the second finished match.
+      expect(
+        decide(AdPlacement.postMatch, ledger: firstVisit, now: later),
+        InterstitialVerdict.grace,
+      );
+      // The stamp is kept once set, and survives the device store.
+      expect(firstVisit.seen(later).firstSeenMs, noon);
+      expect(
+        InterstitialLedger.fromJson(firstVisit.toJson()).firstSeenMs,
+        noon,
       );
     });
   });
@@ -430,9 +540,12 @@ void main() {
     }
 
     test(
-      'pre-match: skipped the first time after launch, then shown',
+      'pre-match: skipped the first time after a launch that showed an ad, '
+      'then shown',
       () async {
         final c = await ready();
+        await c.fullScreenShown(); // the app-open ad of this launch
+        now += 2 * _minute;
         expect(
           await c.beforeOnlineMatch(),
           InterstitialVerdict.firstAfterLaunch,
@@ -447,6 +560,44 @@ void main() {
       },
     );
 
+    test('pre-match: a launch that showed nothing has had no break yet', () async {
+      final c = await ready();
+      expect(await c.beforeOnlineMatch(), InterstitialVerdict.show);
+      expect(ads.shows, 1);
+    });
+
+    test('leaving a lobby that was waited in shows the break; a quick look, '
+        'a match and a back into the lobby do not', () async {
+      final c = await ready();
+      Future<void> settle() async {
+        for (var i = 0; i < 20; i++) {
+          await Future<void>.delayed(Duration.zero);
+        }
+      }
+
+      // In and out within seconds: no break.
+      c.navigated('/online', '/online/lobby');
+      now += 10 * _second;
+      c.navigated('/online/lobby', '/online');
+      await settle();
+      expect(ads.shows, 0);
+
+      // Waited a minute for people, then gave up: the break.
+      c.navigated('/online', '/online/lobby');
+      now += _minute;
+      c.navigated('/online/lobby', '/online');
+      await settle();
+      expect(ads.shows, 1);
+
+      // The match started: the lobby goes to the table, never an ad.
+      now += 5 * _minute;
+      c.navigated('/online', '/online/lobby');
+      now += 5 * _minute;
+      c.navigated('/online/lobby', '/match/online');
+      await settle();
+      expect(ads.shows, 1);
+    });
+
     test('an app-open ad counts toward the gap', () async {
       final c = await ready();
       await c.beforeOnlineMatch(); // first of launch
@@ -457,12 +608,12 @@ void main() {
 
     test('a rematch that showed the ad pays for the next Create', () async {
       final c = await ready();
-      await c.beforeOnlineMatch(); // first of launch
+      await c.beforeOnlineMatch(); // first of launch: shown
       now += 5 * _minute;
       expect(await c.beforeRematch(), InterstitialVerdict.show);
       now += 5 * _minute;
       expect(await c.beforeOnlineMatch(), InterstitialVerdict.notDue);
-      expect(ads.shows, 1);
+      expect(ads.shows, 2);
     });
 
     test('after a rewarded ad, no interstitial is stacked', () async {

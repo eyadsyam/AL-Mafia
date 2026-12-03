@@ -9,11 +9,14 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get onlineHostExitTitle => 'Leave and close the room?';
+  String get onlineHostExitTitle => 'Leave the room?';
 
   @override
   String get onlineHostExitBody =>
-      'The room closes for everybody and the match ends with no result.';
+      'If you leave, the match goes on and the next player becomes host. If you close it, it closes for everybody with no result.';
+
+  @override
+  String get onlineHostLeaveOnly => 'Leave, they play on';
 
   @override
   String get voiceEnablePlayback => 'Enable audio';
@@ -1195,7 +1198,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onlineQuickMatchHint =>
-      'We\'ll seat you in a public room with people waiting, or open one for you.';
+      'We\'ll seat you in a public room with people waiting, or queue you until there are enough.';
 
   @override
   String get onlineJoinRoom => 'Join a room';
@@ -1554,7 +1557,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'This ends the match for everyone in the room. Are you sure?';
 
   @override
-  String get onlineCloseRoomConfirm => 'Leave and close the room';
+  String get onlineCloseRoomConfirm => 'Close it for everybody';
 
   @override
   String get onlineRoomClosed => 'The host closed the room';
@@ -5478,6 +5481,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Too many requests too fast. Wait a little and try again.';
 
   @override
+  String get errRoundClosed =>
+      'That round is over. Stay in the queue for the next one.';
+
+  @override
   String get errGeneric =>
       'Something went wrong on our side. Try again in a moment.';
 
@@ -7671,7 +7678,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get friendsSheetTitle => 'Friends';
 
   @override
-  String get friendsSearchHint => 'Search by name or code';
+  String get friendsSearchHint => 'Search any player by name or username';
 
   @override
   String friendsRequestsCount(int count) {
@@ -8315,7 +8322,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get onlineRoomClosedByHost => 'The room closed because the host left.';
+  String get onlineRoomClosedByHost => 'The host closed the room.';
 
   @override
   String get firstRunAccountTitle =>
@@ -8486,6 +8493,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get queueCanClose =>
       'You can close the app. We\'ll notify you as soon as the room is full.';
+
+  @override
+  String get queueKeepOpen =>
+      'Keep the app open, or turn on notifications so we can tell you when the room is full.';
+
+  @override
+  String get queueTurnOnPush => 'Turn on notifications';
 
   @override
   String get queueInvite => 'Invite your friends';
@@ -8730,4 +8744,61 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get friendShareActivity => 'My news shows to my friends';
+
+  @override
+  String get peopleTitle => 'Players';
+
+  @override
+  String get peopleMore => 'Show more';
+
+  @override
+  String get peopleFailed => 'Search isn\'t working right now, try again';
+
+  @override
+  String get peopleOnline => 'Online now';
+
+  @override
+  String get peopleInLobby => 'In a room now';
+
+  @override
+  String get peopleFriend => 'Friend';
+
+  @override
+  String peopleRequestSent(String name) {
+    return 'Friend request sent to $name';
+  }
+
+  @override
+  String peopleNowFriends(String name) {
+    return 'You and $name are friends now';
+  }
+
+  @override
+  String get friendsEmptyHint =>
+      'Type a friend\'s name above and send a request';
+
+  @override
+  String get crewEmpty =>
+      'Make a crew of your friends and invite them all in one tap';
+
+  @override
+  String get profileAddFriend => 'Send a friend request';
+
+  @override
+  String get profileRequestSent => 'Request sent · waiting for an answer';
+
+  @override
+  String get profileAcceptRequest => 'Accept the friend request';
+
+  @override
+  String get profileClosed => 'Not taking friend requests right now';
+
+  @override
+  String get profileMatches => 'online matches';
+
+  @override
+  String get profileWins => 'wins';
+
+  @override
+  String get profileUnavailable => 'This profile isn\'t available';
 }

@@ -27,6 +27,10 @@ enum AdPlacement {
   passAndPlayDeal,
   passAndPlayResult,
   session,
+
+  /// Back to a menu from a lobby whose match never started, after waiting
+  /// there a while (20261119002600_ads_lobby_exit.sql).
+  lobbyExit,
 }
 
 class InterstitialRules {
@@ -52,6 +56,10 @@ class InterstitialRules {
   /// alone then decides, as before).
   final int? maxPerMatch;
 
+  /// The lobby-exit break, and how long a lobby must have been waited in.
+  final bool lobbyExit;
+  final Duration lobbyExitAfter;
+
   const InterstitialRules({
     required this.enabled,
     this.preMatch = false,
@@ -63,6 +71,8 @@ class InterstitialRules {
     required this.afterReward,
     required this.graceMatches,
     this.maxPerMatch,
+    this.lobbyExit = false,
+    this.lobbyExitAfter = AdTokens.lobbyExitAfter,
   });
 
   static const off = InterstitialRules(
@@ -114,6 +124,13 @@ class InterstitialRules {
           0,
           AdTokens.fullScreenMaxPerMatch,
         ),
+        lobbyExit: per['lobbyExit'] == true,
+        lobbyExitAfter: Duration(
+          seconds:
+              ((per['lobbyExitAfterSeconds'] as num?)?.toInt() ??
+                      AdTokens.lobbyExitAfter.inSeconds)
+                  .clamp(AdTokens.lobbyExitAfter.inSeconds, _day),
+        ),
       );
     }
     // A pre-v3 server sent a 3-a-day / 10-minute pair; v3 sends the global
@@ -146,9 +163,11 @@ class InterstitialRules {
     AdPlacement.preMatch => preMatch,
     AdPlacement.passAndPlayDeal || AdPlacement.passAndPlayResult => passAndPlay,
     AdPlacement.session => session,
+    AdPlacement.lobbyExit => lobbyExit,
   };
 
-  bool get anyPlacement => enabled || preMatch || passAndPlay || session;
+  bool get anyPlacement =>
+      enabled || preMatch || passAndPlay || session || lobbyExit;
 }
 
 /// How the player left the result screen.
@@ -171,6 +190,10 @@ class InterstitialLedger {
   /// backwards is read as "no time has passed", never as a fresh day.
   final int highWaterMs;
 
+  /// When this device first kept a ledger: the new-player grace of the
+  /// placements before a match (null reads as brand new).
+  final int? firstSeenMs;
+
   const InterstitialLedger({
     this.completedMatches = 0,
     this.lastCountedRoom,
@@ -180,9 +203,21 @@ class InterstitialLedger {
     this.shownToday = 0,
     this.highWaterMs = 0,
     this.shownSinceMatch = 0,
+    this.firstSeenMs,
   });
 
   static const empty = InterstitialLedger();
+
+  /// Whether this is still a brand-new player's first minutes.
+  bool newPlayer(int nowMs) {
+    final first = firstSeenMs;
+    return first == null ||
+        effectiveNow(nowMs) - first < AdTokens.newPlayerGrace.inMilliseconds;
+  }
+
+  /// The first visit stamped (kept as it is once set).
+  InterstitialLedger seen(int nowMs) =>
+      firstSeenMs != null ? this : _at(nowMs)._copy(firstSeenMs: nowMs);
 
   static String dayOf(int ms) => DateTime.fromMillisecondsSinceEpoch(
     ms,
@@ -203,6 +238,7 @@ class InterstitialLedger {
       shownToday: today == day ? shownToday : 0,
       highWaterMs: now,
       shownSinceMatch: shownSinceMatch,
+      firstSeenMs: firstSeenMs,
     );
   }
 
@@ -239,6 +275,7 @@ class InterstitialLedger {
     int? lastRewardMs,
     int? shownToday,
     int? shownSinceMatch,
+    int? firstSeenMs,
   }) => InterstitialLedger(
     completedMatches: completedMatches ?? this.completedMatches,
     lastCountedRoom: lastCountedRoom ?? this.lastCountedRoom,
@@ -248,6 +285,7 @@ class InterstitialLedger {
     shownToday: shownToday ?? this.shownToday,
     highWaterMs: highWaterMs,
     shownSinceMatch: shownSinceMatch ?? this.shownSinceMatch,
+    firstSeenMs: firstSeenMs ?? this.firstSeenMs,
   );
 
   Map<String, Object?> toJson() => {
@@ -259,6 +297,7 @@ class InterstitialLedger {
     'shownToday': shownToday,
     'highWaterMs': highWaterMs,
     'shownSinceMatch': shownSinceMatch,
+    'firstSeenMs': firstSeenMs,
   };
 
   factory InterstitialLedger.fromJson(Map<String, dynamic> json) {
@@ -272,6 +311,7 @@ class InterstitialLedger {
       shownToday: read('shownToday') ?? 0,
       highWaterMs: read('highWaterMs') ?? 0,
       shownSinceMatch: read('shownSinceMatch') ?? 0,
+      firstSeenMs: read('firstSeenMs'),
     );
   }
 }
@@ -321,7 +361,8 @@ InterstitialVerdict? fullScreenPacing({
 /// [gameplay]: a match, a pass-and-play game in progress, an online room
 /// (lobby countdown, voice) — never. [firstMatchOfLaunch]: no match has
 /// been started since the app launched. [menuMs]: menu time banked since
-/// the last full-screen ad (session placement only).
+/// the last full-screen ad (session placement only). [lobbyMs]: how long
+/// the lobby being left was waited in (lobby-exit placement only).
 InterstitialVerdict decideInterstitial({
   required InterstitialRules rules,
   required InterstitialLedger ledger,
@@ -334,6 +375,7 @@ InterstitialVerdict decideInterstitial({
   bool firstMatchOfLaunch = false,
   bool gameplay = false,
   int menuMs = 0,
+  int lobbyMs = 0,
 }) {
   if (!rules.allows(placement) || rules.maxPerDay <= 0) {
     return InterstitialVerdict.off;
@@ -346,10 +388,14 @@ InterstitialVerdict decideInterstitial({
   if (after && exit != ResultExit.homeAfterCompleted) {
     return InterstitialVerdict.notThisExit;
   }
-  // A brand-new player's first match: nothing before it, nothing after it.
+  // A brand-new player's first match: nothing after it, and nothing before
+  // it in his first minutes. Most players wait in empty lobbies and never
+  // finish a match (2026-11-19: about 100 rooms a week, two finished), so a
+  // grace that lasted until the first finished match lasted for ever.
   if (after
       ? ledger.completedMatches <= rules.graceMatches
-      : ledger.completedMatches < rules.graceMatches) {
+      : ledger.completedMatches < rules.graceMatches &&
+            ledger.newPlayer(nowMs)) {
     return InterstitialVerdict.grace;
   }
   final before =
@@ -358,6 +404,10 @@ InterstitialVerdict decideInterstitial({
   if (before && firstMatchOfLaunch) return InterstitialVerdict.firstAfterLaunch;
   if (placement == AdPlacement.session &&
       menuMs < rules.sessionAfter.inMilliseconds) {
+    return InterstitialVerdict.notDue;
+  }
+  if (placement == AdPlacement.lobbyExit &&
+      lobbyMs < rules.lobbyExitAfter.inMilliseconds) {
     return InterstitialVerdict.notDue;
   }
   final pacing = fullScreenPacing(rules: rules, ledger: ledger, nowMs: nowMs);
