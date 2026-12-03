@@ -8,8 +8,7 @@ import { EVENT_TEXT, messageFor, sendPush } from '../functions/_shared/push.ts';
 const forbidden = ['دكتور', 'محقق', 'مواطن', 'قتل', 'اتقتل', 'مات', 'اتنقذ', 'حماية', 'دورك', 'ضحية', 'مشتبه'];
 
 for (const [kind, spec] of Object.entries(EVENT_TEXT)) {
-  // These game kinds are one line by design (a game kind always shows line 0).
-  const oneLine = ['rooms_gathering', 'queue_ready', 'queue_expired', 'play_night'].includes(kind);
+  const oneLine = ['rooms_gathering', 'queue_ready', 'queue_expired', 'play_night', 'role_price_drop'].includes(kind);
   assert.ok(spec.lines.length >= (oneLine ? 1 : 2), `${kind}: more than one wording`);
   for (const line of spec.lines) {
     for (const word of forbidden) {
@@ -24,6 +23,14 @@ for (const [kind, spec] of Object.entries(EVENT_TEXT)) {
       assert.ok(n.title && n.body);
     }
   }
+}
+
+for (const platform of ['android', 'web']) {
+  const { message } = messageFor({ enabled: true, kind: 'role_price_drop' }, 'tok'.repeat(10), platform);
+  const notification = platform === 'android' ? message.notification : message.webpush.notification;
+  assert.equal(notification.title, 'نزّلنا أسعار الأدوار');
+  assert.equal(notification.body, 'رجّعنالك الفرق في محفظتك');
+  assert.deepEqual(message.data, { kind: 'role_price_drop' });
 }
 
 // The same row id always picks the same wording; different ids vary.

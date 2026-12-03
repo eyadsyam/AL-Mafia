@@ -26,7 +26,7 @@ export interface PushTarget {
 
 /** Kinds written by the push outbox (20261002000100_push_outbox.sql). */
 export type EventKind = "room_start" | "night" | "daily" | "thursday" | "comeback" | "rooms_gathering"
-  | "queue_ready" | "queue_expired" | "play_night";
+  | "queue_ready" | "queue_expired" | "play_night" | "role_price_drop";
 
 export interface PushDeps {
   /** The secret's value, or undefined when it is not set. */
@@ -212,7 +212,7 @@ export const GAME_VIBRATION_MS = [0, 250, 120, 250];
  * vary by row id; room events use one identical line for every seat.
  */
 export const EVENT_TEXT: Record<EventKind, {
-  channel: "mafia_game" | "mafia_daily";
+  channel: "mafia_game" | "mafia_daily" | "mafia_social";
   image: boolean;
   lines: { title: string; body: string }[];
 }> = {
@@ -258,6 +258,13 @@ export const EVENT_TEXT: Record<EventKind, {
     image: false,
     lines: [
       { title: "ليلة اللعب الساعة 9", body: "الناس بتتجمع. ادخل الطابور من دلوقتي." },
+    ],
+  },
+  role_price_drop: {
+    channel: "mafia_social",
+    image: false,
+    lines: [
+      { title: "نزّلنا أسعار الأدوار", body: "رجّعنالك الفرق في محفظتك" },
     ],
   },
   daily: {

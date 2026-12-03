@@ -755,7 +755,8 @@ begin
   assert not public.user_owns_item(b,'role_elder'), 'a refunded role is still owned';
   assert public.user_owns_item(b,'role_sniper'), 'the older role was taken';
   select * into w from public.wallet_accounts where user_id=b;
-  assert w.purchase_debt=0 and w.balance=6000, 'role refund balance: '||w::text;
+  assert w.purchase_debt=0 and w.balance=12000-public.catalog_charge(b,'role_sniper'),
+    'role refund balance: '||w::text;
 end $$;
 
 -- M4-56: the council seal and the invite frame are grants, never for sale; a
@@ -848,15 +849,19 @@ end $$;
 -- M4-3, M4-5 and M4-8 (Buy): each sold role is bought once, at its price, and
 -- owned afterwards; a second tap or too few coins changes nothing.
 do $$
-declare u uuid:=gen_random_uuid(); poor uuid:=gen_random_uuid(); snap jsonb; item text; price bigint; bal bigint:=30000;
+declare
+  u uuid:=gen_random_uuid(); poor uuid:=gen_random_uuid(); snap jsonb;
+  item text; price bigint; bal bigint:=30000; poor_balance bigint;
 begin
   insert into auth.users(id,is_anonymous) values(u,true),(poor,true);
-  insert into public.wallet_accounts(user_id,balance,lifetime_earned) values(u,30000,30000),(poor,4999,4999);
+  poor_balance:=public.catalog_charge(poor,'role_elder')-1;
+  insert into public.wallet_accounts(user_id,balance,lifetime_earned)
+    values(u,30000,30000),(poor,poor_balance,poor_balance);
   assert (select count(*) from jsonb_array_elements(public.wallet_snapshot(u)->'catalog') e where e->>'kind'='role')=3,
     'the three sold roles are in the shop';
   foreach item in array array['role_silencer','role_elder','role_sniper'] loop
     select coin_price into strict price from public.reward_catalog where code=item;
-    assert price=case item when 'role_silencer' then 7000 when 'role_elder' then 5000 else 6000 end, 'price of '||item;
+    assert price=3000, 'price of '||item;
     assert not public.user_owns_item(u,item), item||' owned before buying';
     snap:=public.buy_reward_item(u,item);
     snap:=public.buy_reward_item(u,item);
@@ -868,7 +873,7 @@ begin
   begin perform public.buy_reward_item(poor,'role_elder'); assert false, 'bought a role one coin short';
   exception when others then assert sqlerrm='INSUFFICIENT_COINS', sqlerrm; end;
   assert not public.user_owns_item(poor,'role_elder')
-    and (select balance from public.wallet_accounts where user_id=poor)=4999
+    and (select balance from public.wallet_accounts where user_id=poor)=poor_balance
     and not exists(select 1 from public.wallet_ledger where user_id=poor), 'a refused role purchase left a trace';
 end $$;
 
