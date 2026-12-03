@@ -41,15 +41,18 @@ Deno.serve(handler(async (req, userId, db) => {
     return fail("NOT_HOST", "only the host changes the room", 403);
   }
 
-  // Only the allow-list runs here; the host check, the lobby check, the
-  // capacity check and the write are one statement under the room lock in
-  // `commit_room_settings`. Reading status here and writing later let a start
-  // or a join land in between: a started match's rules could change, or the
-  // capacity could drop below a population the door had already admitted.
+  // Validate the complete rules choice where one exists. The RPC checks
+  // that the settings used for validation are still current under the lock.
+  const usesRules = me.settings.preset !== undefined || body.settings?.preset !== undefined;
   let patch;
-  try { patch = roomConfiguration(body, {}); }
+  try { patch = roomConfiguration(body, usesRules ? me.settings : {}); }
   // A fixed sentence: the validator's own words never leave the function.
   catch { return fail("BAD_REQUEST", "invalid room settings"); }
+  const preset = patch.settings?.preset ?? me.settings.preset;
+  if (preset === "custom" &&
+    ((patch.visibility ?? me.visibility) === "public" || me.settings.autoStart === true)) {
+    return fail("RULES_NOT_ALLOWED_HERE", "This way is for private rooms only.", 403);
+  }
   if (!await ensureScenarioAccess(db, userId, patch.settings)) {
     return fail("PURCHASE_REQUIRED", "scenario is not owned", 403);
   }
@@ -61,6 +64,12 @@ Deno.serve(handler(async (req, userId, db) => {
   }
   if (Object.keys(patch).length === 0) return ok({ changed: false });
 
+  if (patch.settings) {
+    if (usesRules) {
+      patch.expectedSettings = me.settings;
+      if (body.settings?.preset !== undefined) patch.rememberRules = true;
+    } else patch.expectLegacy = true;
+  }
   const { error } = await db.rpc("commit_room_settings", {
     p_room: roomId, p_host: userId, p_patch: patch,
   });
@@ -69,6 +78,7 @@ Deno.serve(handler(async (req, userId, db) => {
     if (message.includes("ROOM_NOT_FOUND")) return fail("ROOM_NOT_FOUND", "no such room", 404);
     if (message.includes("NOT_HOST")) return fail("NOT_HOST", "only the host changes the room", 403);
     if (message.includes("PHASE_CLOSED")) return fail("PHASE_CLOSED", "the match has started", 409);
+    if (message.includes("STALE_REVISION")) return fail("STALE_REVISION", "the room changed; try again", 409);
     if (message.includes("NAME_NOT_ALLOWED")) return fail("NAME_NOT_ALLOWED", "that name is not allowed");
     if (message.includes("BAD_REQUEST")) return fail("BAD_REQUEST", "capacity below current player count");
     throw error;

@@ -36,6 +36,7 @@
 import { fail, ok } from "./api.ts";
 import { clearedFor, deadlineFor, TRANSITIONS } from "./phases.ts";
 import { discussionComplete, firstDayPhase } from "./phase_guards.ts";
+import { pressureLivingCount } from "./pressure.ts";
 
 import { type MatchPhase, type PhaseDatabase } from "./phase_snapshot.ts";
 import type { Membership } from "./api.ts";
@@ -212,7 +213,10 @@ export async function openPhase(
 
   if (finalStandings !== null) patch.standings = finalStandings;
 
-  const endsAt = deadlineFor(phase, me.settings);
+  const living = phase === "discuss"
+    ? await pressureLivingCount(db, roomId, me.settings)
+    : undefined;
+  const endsAt = deadlineFor(phase, me.settings, living);
 
   // The day number moves here, and only here: a new night *is* the new day.
   // `resolve_vote` used to move it, which put the room on day N+1 before it had

@@ -15,6 +15,7 @@
  */
 
 import { silencedSeatOf } from "./silence.ts";
+import { pressureSeconds } from "./pressure.ts";
 
 export type MicPolicy = "open" | "activeSpeakerOnly" | "muted";
 
@@ -145,6 +146,7 @@ export function floorOwnerSeat(
 export function floorSecondsFor(
   phase: string,
   settings: Record<string, unknown>,
+  living?: number,
 ): number {
   switch (phase) {
     case "opening":
@@ -153,6 +155,6 @@ export function floorSecondsFor(
     case "defense":
       return Number(settings.confrontationSeconds ?? 45);
     default:
-      return Number(settings.speechSeconds ?? 60);
+      return pressureSeconds("speech", settings, living);
   }
 }

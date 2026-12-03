@@ -68,7 +68,7 @@ Deno.serve(handler(async (req, userId, db) => {
     p_target: targetSeat,
     p_next_seat: next,
     p_next_deadline: new Date(Date.now() + 10_000).toISOString(),
-    p_discuss_deadline: deadlineFor("discuss", me.settings),
+    p_discuss_deadline: deadlineFor("discuss", me.settings, living.length),
   });
   if (error) throw error;
   if (!recorded) {

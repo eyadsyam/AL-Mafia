@@ -12,8 +12,12 @@ const start = roomConfiguration({ settings: { speechSeconds: 45, discussionSecon
 assert.deepEqual(start.settings, chosen);
 assert.equal(durationFor('discuss', start.settings), 420);
 assert.equal(durationFor('discuss', { speechSeconds: 30 }), 300);
-for (const seconds of [180, 300, 420]) {
+for (const seconds of [120, 180, 300, 420]) {
   assert.equal(durationFor('discuss', { discussionSeconds: seconds }), seconds);
+  assert.equal(roomConfiguration({ settings: { discussionSeconds: seconds } }).settings.discussionSeconds, seconds);
+}
+for (const seconds of [30, 45, 60, 90]) {
+  assert.equal(roomConfiguration({ settings: { speechSeconds: seconds } }).settings.speechSeconds, seconds);
 }
 for (const settings of [{ maxPlayers: 9 }, { voice: 'yes' }, { speechSeconds: -1 }, [], { discussionSeconds: 3 }]) {
   assert.throws(() => roomConfiguration({ settings }));

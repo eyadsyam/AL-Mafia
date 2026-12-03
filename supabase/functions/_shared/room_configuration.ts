@@ -3,7 +3,7 @@ export const cosmeticChoices: Record<string, string[]> = {
   presentationPack: ["classic", "pack_midnight_manor", "pack_old_town", "pack_moonlit_archive"],
   narratorPack: ["classic", "narrator_storyteller", "narrator_keeper", "narrator_noir"],
 };
-
+import { applyRulesChoice } from "./rules_choice.ts";
 /** Public lobby configuration. Shared by creation and host edits. */
 export interface RoomConfiguration {
   visibility?: unknown;
@@ -49,8 +49,15 @@ export function roomConfiguration(body: Record<string, unknown>, current: Record
     if (!body.settings || typeof body.settings !== "object" || Array.isArray(body.settings)) throw new Error("invalid settings");
     const incoming = body.settings as Record<string, unknown>;
     const settings = { ...current };
+    if (incoming.preset !== undefined) {
+      if (incoming.preset !== current.preset && incoming.roleCounts === undefined) {
+        delete settings.roleCounts;
+      }
+      settings.preset = incoming.preset;
+    }
+    if (incoming.roleCounts !== undefined) settings.roleCounts = incoming.roleCounts;
     const numbers: Record<string, number[]> = {
-      maxPlayers: [5, 8, 10, 15], speechSeconds: [30, 45, 60], discussionSeconds: [180, 300, 420],
+      maxPlayers: [5, 8, 10, 15], speechSeconds: [30, 45, 60, 90], discussionSeconds: [120, 180, 300, 420],
       confrontationSeconds: [30, 45, 60],
     };
     for (const [key, allowed] of Object.entries(numbers)) {
@@ -61,6 +68,7 @@ export function roomConfiguration(body: Record<string, unknown>, current: Record
     for (const key of ["voice", "muteAllAtNight", "openVoting", "traceEnabled", "confrontationEnabled", "whisperEnabled",
       "abstainAllowed", "openingRoundEnabled", "survivorConfrontationEnabled", "bulletsEnabled", "quietNightEnabled", "selfProtectEnabled",
       "silencerEnabled", "elderEnabled", "sniperEnabled",
+      "revealNightVictimRole", "pressureCurveEnabled",
       // Doc 09 §7, default off: whisper texts shown to the room after the match.
       "revealWhisperContent"]) {
       if (incoming[key] === undefined) continue;
@@ -69,6 +77,9 @@ export function roomConfiguration(body: Record<string, unknown>, current: Record
     }
     for (const [key, allowed] of Object.entries({discussionMode: ["structured", "free"], dayTieRule: ["noElimination", "revote"]})) {
       if (incoming[key] === undefined) continue;
+      if (settings.preset !== undefined && typeof incoming[key] !== "string") {
+        throw new Error(`invalid ${key}`);
+      }
       if (!allowed.includes(String(incoming[key]))) throw new Error(`invalid ${key}`);
       settings[key] = incoming[key];
     }
@@ -85,7 +96,7 @@ export function roomConfiguration(body: Record<string, unknown>, current: Record
         throw new Error("invalid scenarioCode");
       }
       settings.scenarioCode = incoming.scenarioCode;
-      if (incoming.scenarioCode === "shadows") {
+      if (incoming.scenarioCode === "shadows" && settings.preset === undefined) {
         Object.assign(settings, {
           discussionMode: "structured", openVoting: false,
           traceEnabled: true, confrontationEnabled: true,
@@ -94,7 +105,7 @@ export function roomConfiguration(body: Record<string, unknown>, current: Record
         });
       }
     }
-    patch.settings = settings;
+    patch.settings = applyRulesChoice(settings);
   }
   return patch;
 }

@@ -314,6 +314,12 @@ abstract class AppLocalizations {
   /// **'The room changed, tap again'**
   String get lobbyChanged;
 
+  /// No description provided for @errRulesNotAllowedHere.
+  ///
+  /// In en, this message translates to:
+  /// **'This way is for private rooms only.'**
+  String get errRulesNotAllowedHere;
+
   /// No description provided for @featureOff.
   ///
   /// In en, this message translates to:

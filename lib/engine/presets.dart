@@ -141,7 +141,8 @@ enum MatchPreset {
   ///
   /// Always returns a legal split: the Mafia stay strictly below half.
   Map<Role, int> roleCounts(int playerCount) {
-    final n = playerCount.clamp(5, 20);
+    // Keep RL22 through 30 seats until the planned 21–30 balance run.
+    final n = playerCount.clamp(5, 30);
     final mafia = n <= 6
         ? 1
         : n <= 14

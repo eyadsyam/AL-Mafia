@@ -15,6 +15,20 @@ export type NightMove = {
 
 export type InvestigationVerdict = "open" | "same" | "refused";
 
+/** Only deaths committed in this resolution are eligible for the public reveal. */
+export function nightVictimRoles(
+  enabled: boolean,
+  deaths: ReadonlySet<string>,
+  roster: readonly { user_id: string; seat: number; alive: boolean; role: string | null }[],
+): Record<string, string> {
+  if (!enabled) return {};
+  return Object.fromEntries(roster.flatMap((player) =>
+    player.alive && player.role && deaths.has(player.user_id)
+      ? [[String(player.seat), player.role]]
+      : []
+  ));
+}
+
 /**
  * RL5 — one investigation a night. [existing] is the caller's row for this
  * night, if any. Once it holds an investigation with a target the night's

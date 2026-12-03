@@ -22,7 +22,7 @@ import { isMafiaTeam } from "./teams.ts";
 import { halfDoorSeats, loadToolUses, lockedSeats, unsilenceable } from "./tools.ts";
 import { resolveNightCore } from "./night_core.ts";
 import { nightComplete } from "./phase_guards.ts";
-import { elderRevealedThisMorning } from "./night_rules.ts";
+import { elderRevealedThisMorning, nightVictimRoles } from "./night_rules.ts";
 
 import { type MatchPhase, type PhaseDatabase, matchesPhase } from "./phase_snapshot.ts";
 
@@ -104,7 +104,8 @@ export async function resolveNight(
 
     const history = await buildHistory(db, roomId);
     const record = history.nights.find((n) => n.nightNumber === night);
-    const trace = !decidedOutcome && record
+    const traceEnabled = me.settings.preset === undefined || me.settings.traceEnabled !== false;
+    const trace = !decidedOutcome && traceEnabled && record
       ? selectTrace({
         night: {
           ...record,
@@ -142,9 +143,13 @@ export async function resolveNight(
       revealedSeats: (((state?.public_data as Record<string, unknown> | null)
         ?.elderRevealedSeats as number[] | undefined) ?? []),
     });
+    const victimRoles = nightVictimRoles(
+      me.settings.revealNightVictimRole === true, deaths, roster,
+    );
     const morning = {
       victimSeat: deathIds[0] ? seatOf.get(deathIds[0]) ?? null : null,
       victimSeats: deathIds.map((id) => seatOf.get(id) ?? -1).filter((seat) => seat >= 0),
+      ...(Object.keys(victimRoles).length ? { victimRoles } : {}),
       silencedSeat: silencedId ? seatOf.get(silencedId) ?? null : null,
       someoneSavedUnnamed: saveTold,
       trace,

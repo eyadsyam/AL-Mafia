@@ -122,6 +122,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get lobbyChanged => 'الأوضة اتغيّرت، دوس تاني';
 
   @override
+  String get errRulesNotAllowedHere => 'الطريقة دي للأوض الخاصة بس.';
+
+  @override
   String get featureOff => 'الحاجة دي مقفولة دلوقتي';
 
   @override

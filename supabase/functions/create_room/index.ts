@@ -14,9 +14,25 @@ Deno.serve(handler(async (req, userId, db) => {
   const name = String(body.name ?? "").trim();
   if (!name) return fail("BAD_REQUEST", "a display name is required");
   if (name.length > 20) return fail("BAD_REQUEST", "display name too long");
+  const explicitChoice = body.settings?.preset !== undefined;
+  if (body.settings === undefined) {
+    const { data, error } = await db.from("council_preferences")
+      .select("last_room_rules").eq("user_id", userId).maybeSingle();
+    if (error) throw error;
+    const saved = data?.last_room_rules;
+    // Public creation cannot use a remembered private choice.
+    if (saved) {
+      body.settings = saved.preset === "custom" && body.visibility === "public"
+        ? { preset: "classic" }
+        : saved;
+    }
+  }
   let configuration;
   try { configuration = roomConfiguration(body); }
   catch { return fail("BAD_REQUEST", "invalid room configuration"); }
+  if (configuration.visibility === "public" && configuration.settings?.preset === "custom") {
+    return fail("RULES_NOT_ALLOWED_HERE", "This way is for private rooms only.", 403);
+  }
   if (!await ensureScenarioAccess(db, userId, configuration.settings)) {
     return fail("PURCHASE_REQUIRED", "scenario is not owned", 403);
   }
@@ -30,9 +46,10 @@ Deno.serve(handler(async (req, userId, db) => {
   // O13 — a duplicate code must be impossible, not merely unlikely. The unique
   // index decides; this loop just retries the collision. Checking first and
   // then inserting would be a race with exactly the outcome the check was for.
+  const create = explicitChoice ? "create_room_with_rules_choice" : "create_room_atomic";
   for (let attempt = 0; attempt < 8; attempt++) {
     const code = generateCode();
-    const { data, error } = await db.rpc("create_room_atomic", {
+    const { data, error } = await db.rpc(create, {
       p_code: code, p_host: userId, p_name: name,
       p_gender: ["male", "female"].includes(body.gender) ? body.gender : "unspecified",
       p_seed: newMatchSeed(), p_configuration: configuration,

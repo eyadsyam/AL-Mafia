@@ -45,7 +45,9 @@ export async function generateConfrontation(
   // Today's silenced seat, as this morning announced it to the table.
   const morning = (room?.public_data as Record<string, unknown> | null)
     ?.morning as { silencedSeat?: number | null } | null | undefined;
-  const confrontation = selectConfrontation({
+  const enabled = me.settings.preset === undefined ||
+    (me.phaseNumber > 1 && me.settings.confrontationEnabled !== false);
+  const confrontation = enabled ? selectConfrontation({
     history,
     dayNumber: me.phaseNumber,
     matchSeed: me.matchSeed,
@@ -55,7 +57,7 @@ export async function generateConfrontation(
       survivorConfrontationEnabled:
         me.settings.survivorConfrontationEnabled === true,
     },
-  });
+  }) : null;
 
   const phase = confrontation ? "confront" : "discuss";
 
@@ -65,7 +67,7 @@ export async function generateConfrontation(
     p_expected_deadline: me.phaseEndsAt,
     p_confrontation: confrontation,
     p_next: phase,
-    p_deadline: deadlineFor(phase, me.settings),
+    p_deadline: deadlineFor(phase, me.settings, history.alive.length),
   });
   if (error) throw error;
   if (!moved) return fail("PHASE_CLOSED", "the day has already opened");

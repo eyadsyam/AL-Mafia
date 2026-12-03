@@ -46,6 +46,7 @@
   "floorTaken": "حد تاني ماسك الكلمة دلوقتي",
   "lobbyNotReady": "لسه في ناس مش جاهزين",
   "lobbyChanged": "الأوضة اتغيّرت، دوس تاني",
+  "errRulesNotAllowedHere": "الطريقة دي للأوض الخاصة بس.",
   "featureOff": "الحاجة دي مقفولة دلوقتي",
   "privacyReadFull": "اقرأ السياسة كاملة",
   "back": "رجوع",

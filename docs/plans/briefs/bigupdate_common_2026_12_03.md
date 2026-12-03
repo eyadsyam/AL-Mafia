@@ -36,7 +36,17 @@ Name the skills you used in your final report.
 7. **The server and the Dart engine agree.** Any rule implemented on both sides gets a shared-fixture parity test.
 8. **1.7.0 (build 23) players are live.** A server change must not break them. If it would, put it behind a flag in `economy_config` / `operations_control`, off by default, and say so.
 9. **Nothing overlaps.** Check at 360×640, 390×844, 640×360, 1280×800 and 800×1280 with 20-character Arabic names.
-10. **Off limits:** rewards amounts (unless the phase says so), ads (do not reduce them), the app name. No secrets in code or output.
+10. **Every screen fits every device (owner, 2026-12-03).** See «Responsive» below. A screen that only works on a portrait phone fails the review.
+11. **Off limits:** rewards amounts (unless the phase says so), ads (do not reduce them), the app name. No secrets in code or output.
+
+## Responsive (owner, 2026-12-03: «لازم يبقا responsive جدا»)
+Every new or touched screen works on a portrait phone, a phone on its side, a tablet both ways, a desktop window and the web, at any size between them. Skills: `flutter-build-responsive-layout`, `flutter-fix-layout-issues`, `flutter-accessibility-audit` (and for HTML mockups `ui-ux-pro-max`, `web-design-guidelines`).
+- **Layout by available space, not by device.** Use `LayoutBuilder` / `MediaQuery.sizeOf` and the breakpoints in `design_tokens.dart` (`desktopMinWidth`, `compactHeight`, `wideCouncilBreakpoint`, `compactBelow`; add tokens, never literals). Never branch on `Platform` or `kIsWeb` for layout.
+- **Landscape.** The Android app is still locked to portrait in `AndroidManifest.xml` (`screenOrientation="portrait"`). Do not unlock it in a phase; the lock comes off once in P9 after every screen passes the landscape checks. Build every screen as if it were already unlocked: on a short, wide window, put side by side what sits one under the other (art beside the text, the table beside the controls).
+- **Player seats and pictures scale with the player count and the space.** One function computes seat size from (players, available width, available height): seats grow when there are few players or a big screen and shrink when there are many, between a minimum and maximum token. Avatars, card art, the host crown, names and badges scale with the seat; a 20-character Arabic name truncates, never overlaps. Check 5, 10, 15 seats online and 5, 20, 30 offline.
+- **Sheets and dialogs** (the role sheet, rules sheet): bottom sheet on a portrait phone; a centred panel with a max width token on wide screens and landscape. They never cover the whole screen on a tablet or desktop.
+- **Text and touch:** text scale stays locked at 1.0; touch targets at least 48 dp; content width capped by `maxContentWidth` on wide screens, with the art filling the rest instead of empty bars.
+- **Check sizes (screenshots in the report):** 360×640, 390×844, 412×915, 640×360, 915×412, 800×1280, 1280×800, 1440×900, and 1920×1080 on the web.
 
 ## Gates (run them, read the output, report honestly)
 - `flutter analyze lib test 2>&1 | tail -30` must show no issues.

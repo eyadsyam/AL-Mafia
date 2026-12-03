@@ -8,6 +8,8 @@
  * table is how a room ends up in a phase two of them agree is impossible.
  */
 
+import { pressureSeconds } from "./pressure.ts";
+
 /** Which phase may follow which. Anything not listed is refused. */
 export const TRANSITIONS: Record<string, string[]> = {
   lobby: [],
@@ -40,6 +42,7 @@ export const TRANSITIONS: Record<string, string[]> = {
 export function durationFor(
   phase: string,
   settings: Record<string, unknown>,
+  living?: number,
 ): number | null {
   switch (phase) {
     // The deal. It ends when the last card is dismissed, and it carries a
@@ -67,7 +70,7 @@ export function durationFor(
     case "confront":
       return Number(settings.confrontationSeconds ?? 45);
     case "discuss":
-      return Number(settings.discussionSeconds ?? 300);
+      return pressureSeconds("discussion", settings, living);
     case "vote":
       return 60;
     default:
@@ -79,8 +82,9 @@ export function durationFor(
 export function deadlineFor(
   phase: string,
   settings: Record<string, unknown>,
+  living?: number,
 ): string | null {
-  const seconds = durationFor(phase, settings);
+  const seconds = durationFor(phase, settings, living);
   return seconds === null
     ? null
     : new Date(Date.now() + seconds * 1000).toISOString();

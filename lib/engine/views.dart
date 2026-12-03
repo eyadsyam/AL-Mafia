@@ -26,6 +26,7 @@ class VoteTally {
 class MorningReport {
   final int? victimSeat; // null if nobody died
   final List<int> victimSeats;
+  final Map<int, Role> victimRoles;
   final int? silencedSeat;
   final bool someoneSavedUnnamed; // true if mafia target was protected
   final bool allSurvived; // true if no one died
@@ -37,6 +38,7 @@ class MorningReport {
   const MorningReport({
     this.victimSeat,
     this.victimSeats = const [],
+    this.victimRoles = const {},
     this.silencedSeat,
     this.someoneSavedUnnamed = false,
     this.allSurvived = false,
@@ -50,6 +52,10 @@ class MorningReport {
           runtimeType == other.runtimeType &&
           victimSeat == other.victimSeat &&
           _sameSeats(victimSeats, other.victimSeats) &&
+          victimRoles.length == other.victimRoles.length &&
+          victimRoles.entries.every(
+            (entry) => other.victimRoles[entry.key] == entry.value,
+          ) &&
           silencedSeat == other.silencedSeat &&
           someoneSavedUnnamed == other.someoneSavedUnnamed &&
           allSurvived == other.allSurvived &&
@@ -59,6 +65,9 @@ class MorningReport {
   int get hashCode =>
       victimSeat.hashCode ^
       Object.hashAll(victimSeats) ^
+      Object.hashAllUnordered(
+        victimRoles.entries.map((entry) => Object.hash(entry.key, entry.value)),
+      ) ^
       silencedSeat.hashCode ^
       someoneSavedUnnamed.hashCode ^
       allSurvived.hashCode ^

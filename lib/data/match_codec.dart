@@ -32,7 +32,7 @@ class MatchCodec {
     'phase': match.phase.name,
     'dayNumber': match.dayNumber,
     'currentActorSeat': match.currentActorSeat,
-    'settings': _encodeSettings(match.settings),
+    'settings': match.settings.toJson(),
     'players': [for (final p in match.players) _encodePlayer(p)],
     'eventLog': [for (final e in match.eventLog) _encodeEvent(e)],
     'outcome': match.outcome == null
@@ -52,7 +52,7 @@ class MatchCodec {
       phase: _enumByName(GamePhase.values, json['phase'] as String),
       dayNumber: json['dayNumber'] as int,
       currentActorSeat: json['currentActorSeat'] as int?,
-      settings: _decodeSettings(json['settings'] as Map<String, dynamic>),
+      settings: MatchSettings.fromJson(json['settings'] as Map<String, dynamic>),
       players: [
         for (final p in (json['players'] as List))
           _decodePlayer(p as Map<String, dynamic>),
@@ -77,139 +77,10 @@ class MatchCodec {
   // Settings
   // ---------------------------------------------------------------------------
 
-  static Map<String, dynamic> encodeSettings(MatchSettings s) =>
-      _encodeSettings(s);
+  static Map<String, dynamic> encodeSettings(MatchSettings s) => s.toJson();
 
   static MatchSettings decodeSettings(Map<String, dynamic> json) =>
-      _decodeSettings(json);
-
-  static Map<String, dynamic> _encodeSettings(MatchSettings s) => {
-    'speechSeconds': s.speechSeconds,
-    'discussionMode': s.discussionMode.name,
-    'dayTieRule': s.dayTieRule.name,
-    'narrationEnabled': s.narrationEnabled,
-    'abstainAllowed': s.abstainAllowed,
-    'identityHoldSeconds': s.identityHoldSeconds,
-    'muteAllAudio': s.muteAllAudio,
-    'scoreEnabled': s.scoreEnabled,
-    'traceEnabled': s.traceEnabled,
-    'confrontationEnabled': s.confrontationEnabled,
-    'whisperEnabled': s.whisperEnabled,
-    'revealWhisperContent': s.revealWhisperContent,
-    'openingRoundEnabled': s.openingRoundEnabled,
-    'survivorConfrontationEnabled': s.survivorConfrontationEnabled,
-    'confrontationSeconds': s.confrontationSeconds,
-    'openVoting': s.openVoting,
-    'tabletopPresentation': s.tabletopPresentation,
-    'silencerEnabled': s.silencerEnabled,
-    'elderEnabled': s.elderEnabled,
-    'sniperEnabled': s.sniperEnabled,
-    'discussionSeconds': s.discussionSeconds,
-    'revealNightVictimRole': s.revealNightVictimRole,
-    'bulletsEnabled': s.bulletsEnabled,
-    'quietNightEnabled': s.quietNightEnabled,
-    'selfProtectEnabled': s.selfProtectEnabled,
-    'pressureCurveEnabled': s.pressureCurveEnabled,
-    'midDiscussionConfrontation': s.midDiscussionConfrontation,
-    'interfaceHintsEnabled': s.interfaceHintsEnabled,
-    'playHintsEnabled': s.playHintsEnabled,
-    'postMatchCoachingEnabled': s.postMatchCoachingEnabled,
-  };
-
-  static MatchSettings _decodeSettings(Map<String, dynamic> json) =>
-      MatchSettings(
-        speechSeconds: json['speechSeconds'] as int,
-        discussionMode: _enumByName(
-          DiscussionMode.values,
-          json['discussionMode'] as String,
-        ),
-        dayTieRule: _enumByName(
-          DayTieRule.values,
-          json['dayTieRule'] as String,
-        ),
-        narrationEnabled: json['narrationEnabled'] as bool,
-        abstainAllowed: json['abstainAllowed'] as bool,
-        // Tolerated as missing: a match saved before this setting existed must
-        // still resume. Everything else here is required, because a match with
-        // no speech time or no tie rule is not a match that can be played on.
-        identityHoldSeconds:
-            json['identityHoldSeconds'] as int? ??
-            const MatchSettings.defaults().identityHoldSeconds,
-        muteAllAudio:
-            json['muteAllAudio'] as bool? ??
-            const MatchSettings.defaults().muteAllAudio,
-        scoreEnabled:
-            json['scoreEnabled'] as bool? ??
-            const MatchSettings.defaults().scoreEnabled,
-        // The Information Engine's switches, all tolerated as missing for the
-        // same reason: a match written before this phase existed must still
-        // open in History and still resume. A resumed classic match simply
-        // gains the layers from its next morning on — nothing retroactive can
-        // be published, because the generators read the log and a log with no
-        // suspicions in it makes every trace ineligible.
-        traceEnabled:
-            json['traceEnabled'] as bool? ??
-            const MatchSettings.defaults().traceEnabled,
-        confrontationEnabled:
-            json['confrontationEnabled'] as bool? ??
-            const MatchSettings.defaults().confrontationEnabled,
-        whisperEnabled:
-            json['whisperEnabled'] as bool? ??
-            const MatchSettings.defaults().whisperEnabled,
-        revealWhisperContent:
-            json['revealWhisperContent'] as bool? ??
-            const MatchSettings.defaults().revealWhisperContent,
-        openingRoundEnabled:
-            json['openingRoundEnabled'] as bool? ??
-            const MatchSettings.defaults().openingRoundEnabled,
-        survivorConfrontationEnabled:
-            json['survivorConfrontationEnabled'] as bool? ??
-            const MatchSettings.defaults().survivorConfrontationEnabled,
-        confrontationSeconds:
-            json['confrontationSeconds'] as int? ??
-            const MatchSettings.defaults().confrontationSeconds,
-        openVoting:
-            json['openVoting'] as bool? ??
-            const MatchSettings.defaults().openVoting,
-        tabletopPresentation:
-            json['tabletopPresentation'] as bool? ??
-            const MatchSettings.defaults().tabletopPresentation,
-        silencerEnabled: json['silencerEnabled'] as bool? ?? false,
-        elderEnabled: json['elderEnabled'] as bool? ?? false,
-        sniperEnabled: json['sniperEnabled'] as bool? ?? false,
-        // Tolerated as missing: settings saved before the settings sheet kept
-        // these two fall back to the defaults.
-        discussionSeconds:
-            json['discussionSeconds'] as int? ??
-            const MatchSettings.defaults().discussionSeconds,
-        revealNightVictimRole:
-            json['revealNightVictimRole'] as bool? ??
-            const MatchSettings.defaults().revealNightVictimRole,
-        bulletsEnabled:
-            json['bulletsEnabled'] as bool? ??
-            const MatchSettings.defaults().bulletsEnabled,
-        quietNightEnabled:
-            json['quietNightEnabled'] as bool? ??
-            const MatchSettings.defaults().quietNightEnabled,
-        selfProtectEnabled:
-            json['selfProtectEnabled'] as bool? ??
-            const MatchSettings.defaults().selfProtectEnabled,
-        pressureCurveEnabled:
-            json['pressureCurveEnabled'] as bool? ??
-            const MatchSettings.defaults().pressureCurveEnabled,
-        midDiscussionConfrontation:
-            json['midDiscussionConfrontation'] as bool? ??
-            const MatchSettings.defaults().midDiscussionConfrontation,
-        interfaceHintsEnabled:
-            json['interfaceHintsEnabled'] as bool? ??
-            const MatchSettings.defaults().interfaceHintsEnabled,
-        playHintsEnabled:
-            json['playHintsEnabled'] as bool? ??
-            const MatchSettings.defaults().playHintsEnabled,
-        postMatchCoachingEnabled:
-            json['postMatchCoachingEnabled'] as bool? ??
-            const MatchSettings.defaults().postMatchCoachingEnabled,
-      );
+      MatchSettings.fromJson(json);
 
   // ---------------------------------------------------------------------------
   // Player

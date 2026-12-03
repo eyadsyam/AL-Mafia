@@ -1,0 +1,41 @@
+{
+  "pressure": [
+    {"living": 15, "speech": 90, "discussion": 420, "enabled": true, "expected": [45, 300]},
+    {"living": 9, "speech": 60, "discussion": 300, "enabled": true, "expected": [45, 300]},
+    {"living": 8, "speech": 90, "discussion": 420, "enabled": true, "expected": [45, 240]},
+    {"living": 7, "speech": 30, "discussion": 120, "enabled": true, "expected": [30, 120]},
+    {"living": 5, "speech": 60, "discussion": 420, "enabled": true, "expected": [30, 180]},
+    {"living": 4, "speech": 90, "discussion": 420, "enabled": true, "expected": [30, 120]},
+    {"living": 3, "speech": 30, "discussion": 120, "enabled": true, "expected": [20, 90]},
+    {"living": 3, "speech": 90, "discussion": 420, "enabled": false, "expected": [90, 420]}
+  ],
+  "reveal": [
+    {"enabled": false, "deaths": [0, 3], "expected": {}},
+    {"enabled": true, "deaths": [], "expected": {}},
+    {"enabled": true, "deaths": [0], "expected": {"0": "detective"}},
+    {"enabled": true, "deaths": [3, 0], "expected": {"0": "detective", "3": "mafia"}},
+    {"enabled": true, "deaths": [2], "expected": {}}
+  ],
+  "roster": [
+    {"seat": 0, "role": "detective", "alive": true},
+    {"seat": 1, "role": "doctor", "alive": true},
+    {"seat": 2, "role": "sniper", "alive": false},
+    {"seat": 3, "role": "mafia", "alive": true}
+  ],
+  "custom": [
+    {"roleCounts": {"mafia": 1, "detective": 1, "citizen": 3}, "valid": true},
+    {"roleCounts": {"citizen": 5}, "valid": false},
+    {"roleCounts": {"mafia": 3, "citizen": 3}, "valid": false},
+    {"roleCounts": {"mafia": 1, "detective": 2, "citizen": 2}, "valid": false},
+    {"roleCounts": {"mafia": 1, "silencer": 1, "citizen": 4}, "silencerEnabled": true, "valid": true},
+    {"roleCounts": {"silencer": 1, "citizen": 4}, "silencerEnabled": true, "valid": false},
+    {"roleCounts": {"mafia": 2, "silencer": 2, "citizen": 5}, "silencerEnabled": true, "valid": false},
+    {"roleCounts": {"mafia": 1, "elder": 1, "citizen": 3}, "elderEnabled": true, "valid": false},
+    {"roleCounts": {"mafia": 1, "elder": 1, "citizen": 4}, "elderEnabled": true, "valid": true},
+    {"roleCounts": {"mafia": 1, "sniper": 1, "citizen": 4}, "sniperEnabled": true, "valid": false},
+    {"roleCounts": {"mafia": 1, "sniper": 1, "citizen": 5}, "sniperEnabled": true, "valid": true},
+    {"roleCounts": {"mafia": 1, "citizen": 4}, "sniperEnabled": true, "valid": false},
+    {"roleCounts": {"mafia": 1, "doctor": -1, "citizen": 5}, "valid": false},
+    {"roleCounts": {"mafia": 1, "town": 4}, "valid": false}
+  ]
+}

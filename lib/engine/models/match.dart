@@ -52,8 +52,8 @@ class Match {
     this.outcome,
   });
 
-  /// Validation: player count must be 5-20.
-  bool get isPlayerCountValid => players.length >= 5 && players.length <= 20;
+  /// Validation: player count must be 5–30.
+  bool get isPlayerCountValid => players.length >= 5 && players.length <= 30;
 
   /// Validation: seating indices must be contiguous 0..n-1.
   bool get isSeatingValid {

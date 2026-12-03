@@ -2,9 +2,22 @@ import 'dart:math';
 import 'bullets.dart';
 import 'models/enums.dart';
 import 'models/match.dart';
+import 'models/player.dart';
 import 'models/timeline_event.dart';
 import 'seed.dart';
 import 'views.dart';
+
+/// The day may reveal only roles of the seats that died in this resolution.
+Map<int, Role> nightVictimRoles({
+  required bool enabled,
+  required Set<int> deaths,
+  required Iterable<Player> roster,
+}) => {
+  if (enabled)
+    for (final player in roster)
+      if (player.status == PlayerStatus.alive && deaths.contains(player.seat))
+        player.seat: player.role,
+};
 
 /// Resolves a night phase:
 /// - Gathers mafia votes
@@ -240,6 +253,11 @@ class NightResolver {
       report: MorningReport(
         victimSeat: orderedDeaths.isEmpty ? null : orderedDeaths.first,
         victimSeats: orderedDeaths,
+        victimRoles: nightVictimRoles(
+          enabled: match.settings.revealNightVictimRole,
+          deaths: deaths,
+          roster: match.players,
+        ),
         silencedSeat: silencedSeat,
         someoneSavedUnnamed: announceSave && savedSeat != null,
         allSurvived: allSurvived,

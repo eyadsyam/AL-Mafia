@@ -125,6 +125,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lobbyChanged => 'The room changed, tap again';
 
   @override
+  String get errRulesNotAllowedHere => 'This way is for private rooms only.';
+
+  @override
   String get featureOff => 'This is switched off right now';
 
   @override

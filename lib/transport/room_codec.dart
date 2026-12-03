@@ -12,10 +12,9 @@
 ///
 /// Only the public payload. `public_data` is written by the Edge Functions and
 /// is table-visible by construction; the roster comes from the view that nulls
-/// every role but the reader's own. Nothing in this file can put a role on a
-/// screen, because nothing it builds has a field for one — the viewer's own
-/// role goes to [ViewerSecrets], which is assembled per client and never
-/// broadcast.
+/// every role but the reader's own. Explicit public reveals (such as a night
+/// victim's role) come from public_data. The viewer's private role goes to
+/// [ViewerSecrets], which is assembled per client and never broadcast.
 library transport.room_codec;
 
 import '../engine/information/records.dart';
@@ -138,9 +137,17 @@ MorningReport? morningFromJson(Object? value) {
       if (seat is num) seat.toInt(),
   ];
   final saved = value['someoneSavedUnnamed'] as bool? ?? false;
+  final victimSeats = victims.isEmpty ? [if (victim != null) victim] : victims;
+  final roles = value['victimRoles'];
   return MorningReport(
     victimSeat: victim,
-    victimSeats: victims.isEmpty ? [if (victim != null) victim] : victims,
+    victimSeats: victimSeats,
+    victimRoles: {
+      if (roles is Map)
+        for (final seat in victimSeats)
+          if (roles['$seat'] case final String code)
+            if (roleFromServer(code) case final Role role) seat: role,
+    },
     silencedSeat: (value['silencedSeat'] as num?)?.toInt(),
     someoneSavedUnnamed: saved,
     allSurvived: victim == null && victims.isEmpty && !saved,
@@ -460,6 +467,8 @@ MatchSettings settingsFromJson(Object? value) {
     abstainAllowed: value['abstainAllowed'] as bool?,
     whisperEnabled: value['whisperEnabled'] as bool?,
     traceEnabled: value['traceEnabled'] as bool?,
+    revealNightVictimRole: value['revealNightVictimRole'] as bool?,
+    pressureCurveEnabled: value['pressureCurveEnabled'] as bool?,
     confrontationEnabled: value['confrontationEnabled'] as bool?,
     openingRoundEnabled: value['openingRoundEnabled'] as bool?,
     survivorConfrontationEnabled:

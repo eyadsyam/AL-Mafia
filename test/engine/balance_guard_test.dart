@@ -21,10 +21,10 @@ void main() {
         );
       });
 
-      test('blocks more than 20 players', () {
+      test('blocks more than 30 players', () {
         final report = BalanceGuard.evaluate(
-          playerCount: 21,
-          roleCounts: {Role.mafia: 5, Role.citizen: 16},
+          playerCount: 31,
+          roleCounts: {Role.mafia: 5, Role.citizen: 26},
         );
         expect(report.valid, isFalse);
         expect(
@@ -247,7 +247,7 @@ void main() {
       });
 
       test('all recommended distributions are always valid', () {
-        for (int players = 5; players <= 20; players++) {
+        for (int players = 5; players <= 30; players++) {
           final dist = BalanceGuard.recommended(players);
           final report = BalanceGuard.evaluate(
             playerCount: players,
@@ -261,14 +261,13 @@ void main() {
         }
       });
 
-      test('clamps out-of-range player counts to 5–20', () {
+      test('clamps out-of-range player counts to 5–30', () {
         // Below 5 should be clamped to 5
         final dist3 = BalanceGuard.recommended(3);
         expect(dist3.values.fold(0, (a, b) => a + b), equals(5));
 
-        // Above 20 should be clamped to 20
-        final dist30 = BalanceGuard.recommended(30);
-        expect(dist30.values.fold(0, (a, b) => a + b), equals(20));
+        final dist31 = BalanceGuard.recommended(31);
+        expect(dist31.values.fold(0, (a, b) => a + b), equals(30));
       });
     });
   });

@@ -114,6 +114,7 @@ export type ErrorCode =
   | "TOO_SHORT"
   | "HANDLE_LOCKED"
   | "ROUND_CLOSED"
+  | "RULES_NOT_ALLOWED_HERE"
   | "BAD_REQUEST";
 
 export function ok(body: unknown = { ok: true }): Response {
@@ -184,6 +185,7 @@ export interface Membership {
   role: string | null;
   alive: boolean;
   hostId: string;
+  visibility: string;
   status: string;
   matchSeed: number;
   settings: Record<string, unknown>;
@@ -228,7 +230,7 @@ export async function loadMembership(
   const [player, phase] = await Promise.all([
     db
       .from("room_players")
-      .select("seat, role, alive, kicked, rooms!inner(host_id, status, match_seed, settings)")
+      .select("seat, role, alive, kicked, rooms!inner(host_id, visibility, status, match_seed, settings)")
       .eq("room_id", roomId)
       .eq("user_id", userId)
       .maybeSingle(),
@@ -263,6 +265,7 @@ export async function loadMembership(
     role: data.role,
     alive: data.alive,
     hostId: room.host_id,
+    visibility: room.visibility,
     status: room.status,
     matchSeed: room.match_seed,
     settings: room.settings ?? {},
@@ -393,6 +396,8 @@ const RAISED_REFUSALS: Record<string, () => Response> = {
   PHASE_CLOSED: () => fail("PHASE_CLOSED", "refused", 400),
   NOT_FLOOR_HOLDER: () => fail("PHASE_CLOSED", "refused", 400),
   ROUND_CLOSED: () => fail("ROUND_CLOSED", "refused", 400),
+  RULES_NOT_ALLOWED_HERE: () =>
+    fail("RULES_NOT_ALLOWED_HERE", "This way is for private rooms only.", 403),
   NOT_A_MEMBER: () => fail("NOT_A_MEMBER", "refused", 403),
   NOT_HOST: () => fail("NOT_HOST", "refused", 403),
   NOT_ALIVE: () => fail("NOT_ALIVE", "refused", 403),

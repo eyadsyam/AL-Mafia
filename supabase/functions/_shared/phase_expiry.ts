@@ -57,6 +57,7 @@ export async function applyExpiryDefaults(
     patch: Record<string, unknown>,
     applied: string,
     extra: Record<string, unknown> = {},
+    living?: number,
   ) => {
     const { data: moved, error } = await db.rpc("commit_phase_open", {
       p_room: roomId,
@@ -65,7 +66,7 @@ export async function applyExpiryDefaults(
       p_expected_deadline: me.phaseEndsAt,
       p_next: next,
       p_next_number: me.phaseNumber,
-      p_deadline: deadlineFor(next, me.settings),
+      p_deadline: deadlineFor(next, me.settings, living),
       p_patch: patch,
       p_require_all_seen: false,
     });
@@ -202,7 +203,7 @@ export async function applyExpiryDefaults(
   if (me.phase === "confront") {
     // C-E5 — the window closes and the day proceeds. The silence is recorded
     // because it is information, not because something failed.
-    return await move("discuss", { confrontationSilent: true }, "silence");
+    return await move("discuss", { confrontationSilent: true }, "silence", {}, roster.length);
   }
 
   if (me.phase === "morning" && me.phaseNumber === 1) {
@@ -211,7 +212,7 @@ export async function applyExpiryDefaults(
       if (first === undefined) return fail("PHASE_CLOSED", "nobody is alive");
       return await move("opening", { ...clearedFor("opening"), openingSeat: first }, "opening-opened");
     }
-    return await move("discuss", clearedFor("discuss"), "discussion-opened");
+    return await move("discuss", clearedFor("discuss"), "discussion-opened", {}, roster.length);
   }
 
   if (me.phase === "opening") {
@@ -235,7 +236,7 @@ export async function applyExpiryDefaults(
     if (next !== null) {
       return await move("opening", { openingSeat: next }, "opening-skip", { next });
     }
-    return await move("discuss", { openingSeat: null }, "opening-closed");
+    return await move("discuss", { openingSeat: null }, "opening-closed", {}, roster.length);
   }
 
   if (me.phase === "discuss") {

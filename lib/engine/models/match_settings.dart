@@ -272,6 +272,136 @@ class MatchSettings {
       midDiscussionConfrontation = false,
       tabletopPresentation = true;
 
+  Map<String, dynamic> toJson() => {
+    'speechSeconds': speechSeconds,
+    'discussionMode': discussionMode.name,
+    'dayTieRule': dayTieRule.name,
+    'narrationEnabled': narrationEnabled,
+    'abstainAllowed': abstainAllowed,
+    'identityHoldSeconds': identityHoldSeconds,
+    'muteAllAudio': muteAllAudio,
+    'scoreEnabled': scoreEnabled,
+    'traceEnabled': traceEnabled,
+    'confrontationEnabled': confrontationEnabled,
+    'whisperEnabled': whisperEnabled,
+    'revealWhisperContent': revealWhisperContent,
+    'openingRoundEnabled': openingRoundEnabled,
+    'survivorConfrontationEnabled': survivorConfrontationEnabled,
+    'confrontationSeconds': confrontationSeconds,
+    'openVoting': openVoting,
+    'tabletopPresentation': tabletopPresentation,
+    'silencerEnabled': silencerEnabled,
+    'elderEnabled': elderEnabled,
+    'sniperEnabled': sniperEnabled,
+    'discussionSeconds': discussionSeconds,
+    'revealNightVictimRole': revealNightVictimRole,
+    'bulletsEnabled': bulletsEnabled,
+    'quietNightEnabled': quietNightEnabled,
+    'selfProtectEnabled': selfProtectEnabled,
+    'pressureCurveEnabled': pressureCurveEnabled,
+    'midDiscussionConfrontation': midDiscussionConfrontation,
+    'interfaceHintsEnabled': interfaceHintsEnabled,
+    'playHintsEnabled': playHintsEnabled,
+    'postMatchCoachingEnabled': postMatchCoachingEnabled,
+  };
+
+  factory MatchSettings.fromJson(Map<String, dynamic> json) => MatchSettings(
+    speechSeconds: json['speechSeconds'] as int,
+    discussionMode: _enumByName(
+      DiscussionMode.values,
+      json['discussionMode'] as String,
+    ),
+    dayTieRule: _enumByName(DayTieRule.values, json['dayTieRule'] as String),
+    narrationEnabled: json['narrationEnabled'] as bool,
+    abstainAllowed: json['abstainAllowed'] as bool,
+    // Tolerated as missing: a match saved before this setting existed must
+    // still resume. Everything else here is required, because a match with
+    // no speech time or no tie rule is not a match that can be played on.
+    identityHoldSeconds:
+        json['identityHoldSeconds'] as int? ??
+        const MatchSettings.defaults().identityHoldSeconds,
+    muteAllAudio:
+        json['muteAllAudio'] as bool? ??
+        const MatchSettings.defaults().muteAllAudio,
+    scoreEnabled:
+        json['scoreEnabled'] as bool? ??
+        const MatchSettings.defaults().scoreEnabled,
+    // The Information Engine's switches, all tolerated as missing for the
+    // same reason: a match written before this phase existed must still
+    // open in History and still resume. A resumed classic match simply
+    // gains the layers from its next morning on — nothing retroactive can
+    // be published, because the generators read the log and a log with no
+    // suspicions in it makes every trace ineligible.
+    traceEnabled:
+        json['traceEnabled'] as bool? ??
+        const MatchSettings.defaults().traceEnabled,
+    confrontationEnabled:
+        json['confrontationEnabled'] as bool? ??
+        const MatchSettings.defaults().confrontationEnabled,
+    whisperEnabled:
+        json['whisperEnabled'] as bool? ??
+        const MatchSettings.defaults().whisperEnabled,
+    revealWhisperContent:
+        json['revealWhisperContent'] as bool? ??
+        const MatchSettings.defaults().revealWhisperContent,
+    openingRoundEnabled:
+        json['openingRoundEnabled'] as bool? ??
+        const MatchSettings.defaults().openingRoundEnabled,
+    survivorConfrontationEnabled:
+        json['survivorConfrontationEnabled'] as bool? ??
+        const MatchSettings.defaults().survivorConfrontationEnabled,
+    confrontationSeconds:
+        json['confrontationSeconds'] as int? ??
+        const MatchSettings.defaults().confrontationSeconds,
+    openVoting:
+        json['openVoting'] as bool? ??
+        const MatchSettings.defaults().openVoting,
+    tabletopPresentation:
+        json['tabletopPresentation'] as bool? ??
+        const MatchSettings.defaults().tabletopPresentation,
+    silencerEnabled: json['silencerEnabled'] as bool? ?? false,
+    elderEnabled: json['elderEnabled'] as bool? ?? false,
+    sniperEnabled: json['sniperEnabled'] as bool? ?? false,
+    // Tolerated as missing: settings saved before the settings sheet kept
+    // these two fall back to the defaults.
+    discussionSeconds:
+        json['discussionSeconds'] as int? ??
+        const MatchSettings.defaults().discussionSeconds,
+    revealNightVictimRole:
+        json['revealNightVictimRole'] as bool? ??
+        const MatchSettings.defaults().revealNightVictimRole,
+    bulletsEnabled:
+        json['bulletsEnabled'] as bool? ??
+        const MatchSettings.defaults().bulletsEnabled,
+    quietNightEnabled:
+        json['quietNightEnabled'] as bool? ??
+        const MatchSettings.defaults().quietNightEnabled,
+    selfProtectEnabled:
+        json['selfProtectEnabled'] as bool? ??
+        const MatchSettings.defaults().selfProtectEnabled,
+    pressureCurveEnabled:
+        json['pressureCurveEnabled'] as bool? ??
+        const MatchSettings.defaults().pressureCurveEnabled,
+    midDiscussionConfrontation:
+        json['midDiscussionConfrontation'] as bool? ??
+        const MatchSettings.defaults().midDiscussionConfrontation,
+    interfaceHintsEnabled:
+        json['interfaceHintsEnabled'] as bool? ??
+        const MatchSettings.defaults().interfaceHintsEnabled,
+    playHintsEnabled:
+        json['playHintsEnabled'] as bool? ??
+        const MatchSettings.defaults().playHintsEnabled,
+    postMatchCoachingEnabled:
+        json['postMatchCoachingEnabled'] as bool? ??
+        const MatchSettings.defaults().postMatchCoachingEnabled,
+  );
+
+  static T _enumByName<T extends Enum>(List<T> values, String name) =>
+      values.firstWhere(
+        (value) => value.name == name,
+        orElse: () => throw FormatException('Unknown enum value "$name"'),
+      );
+
   /// Create a copy with optional field overrides.
   MatchSettings copyWith({
     int? speechSeconds,

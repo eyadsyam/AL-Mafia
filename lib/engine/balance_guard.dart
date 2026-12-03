@@ -53,7 +53,7 @@ class BalanceGuard {
   /// Validates a configuration and returns a report.
   ///
   /// Checks:
-  /// - Player count 5–20 (blocking: < 5 or > 20)
+  /// - Player count 5–30 (blocking: < 5 or > 30)
   /// - Role counts sum to player count (blocking)
   /// - Mafia count ≥ 1 (blocking)
   /// - Mafia count < half of players (blocking)
@@ -74,7 +74,7 @@ class BalanceGuard {
         const BalanceIssue(code: 'player_count_too_low', blocking: true),
       );
     }
-    if (playerCount > 20) {
+    if (playerCount > 30) {
       issues.add(
         const BalanceIssue(code: 'player_count_too_high', blocking: true),
       );

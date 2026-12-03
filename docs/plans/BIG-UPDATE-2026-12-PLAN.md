@@ -41,6 +41,7 @@ and this file's section for the phase. Each section is written to be the brief.
 | D20 | Per-role minimum table size from balance, fixed by simulation (start: الحارس 6, التُّربي 6, المهرج 7, العرّاب 8) |
 | D21 | Every store role costs **3,000** coins (old and new); past buyers get the difference back as a coin gift |
 | D22 | Offline extras: **دوري الشلة** (per saved group, monthly, resets), **كارت الختام** (share image), **«ماتش تاني»** one tap (same people and rules, roles random) |
+| D24 | **Every screen fits every device** (owner, 2026-12-03): portrait and landscape phones, tablets, desktop and web. Player seats and pictures scale with the player count and the screen. Built into every UI phase (common brief «Responsive»); P9 unlocks the portrait lock and checks the whole app |
 | D23 | Server-only work that does not break 1.7.0 goes live as soon as it passes; everything else ships in one big update after every phase passes its gate and a device test |
 
 Process rules that also bind: mockups in HTML before any new screen (owner
@@ -383,6 +384,8 @@ The reviewer plays on a Xiaomi Pad (Android 16, which ignores orientation
 locks on large screens). Lobby, table, night, vote, result, setup and sheets
 must lay out at 1280×800 and 800×1280 and in landscape phones, using M1 #m8.
 Tests at those sizes; no overflow.
+
+From D24: every UI phase already builds to the common brief's «Responsive» rules, so P9 is the sweep: remove `screenOrientation="portrait"` from `AndroidManifest.xml` (and the iOS/web equivalents), then check every screen of the app, old ones included, at the brief's sizes on the emulator and the web, fixing what breaks.
 
 ---
 

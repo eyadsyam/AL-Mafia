@@ -16,6 +16,7 @@
 import { fail, handler, loadMembership, ok } from "../_shared/api.ts";
 import { floorOwnerSeat, floorSecondsFor, micPolicyForSeat } from "../_shared/voice.ts";
 import { silencedSeatOf } from "../_shared/silence.ts";
+import { pressureLivingCount } from "../_shared/pressure.ts";
 
 Deno.serve(handler(async (req, userId, db) => {
   const { roomId } = await req.json();
@@ -64,10 +65,13 @@ Deno.serve(handler(async (req, userId, db) => {
 
   // «أدوات القعدة»: extra_minute / objection add seconds to this seat's first
   // granted claim after the purchase, and to no later one.
+  const living = me.phase === "discuss"
+    ? await pressureLivingCount(db, roomId, me.settings)
+    : undefined;
   const granted = await db.rpc("claim_floor_with_tools", {
     p_room: roomId,
     p_user: userId,
-    p_seconds: floorSecondsFor(me.phase, me.settings),
+    p_seconds: floorSecondsFor(me.phase, me.settings, living),
     p_phase: me.phase,
     p_number: me.phaseNumber,
   });

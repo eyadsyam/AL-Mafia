@@ -71,7 +71,7 @@ class MatchEngine {
   bool get hasMatch => _match != null;
 
   /// Start a new match.
-  /// Validates player count (5-20), role counts (sum == players, mafia >= 1, mafia < players/2),
+  /// Validates player count (5–30), role counts (sum == players, mafia >= 1, mafia < players/2),
   /// assigns roles, and transitions to distributing phase.
   Match start({
     required List<String> names,
@@ -83,8 +83,8 @@ class MatchEngine {
     DateTime? now,
   }) {
     // Validate player count
-    if (names.length < 5 || names.length > 20) {
-      throw ArgumentError('Player count must be 5-20, got ${names.length}');
+    if (names.length < 5 || names.length > 30) {
+      throw ArgumentError('Player count must be 5-30, got ${names.length}');
     }
 
     // Validate role counts sum
@@ -810,6 +810,7 @@ class MatchEngine {
       report = MorningReport(
         victimSeat: report.victimSeat,
         victimSeats: report.victimSeats,
+        victimRoles: report.victimRoles,
         silencedSeat: report.silencedSeat,
         someoneSavedUnnamed: report.someoneSavedUnnamed,
         allSurvived: report.allSurvived,

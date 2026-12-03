@@ -46,6 +46,7 @@
   "floorTaken": "Someone else has the floor",
   "lobbyNotReady": "Some players aren't ready yet",
   "lobbyChanged": "The room changed, tap again",
+  "errRulesNotAllowedHere": "This way is for private rooms only.",
   "featureOff": "This is switched off right now",
   "privacyReadFull": "Read the full policy",
   "@appTitle": {
