@@ -42,6 +42,7 @@ and this file's section for the phase. Each section is written to be the brief.
 | D21 | Every store role costs **3,000** coins (old and new); past buyers get the difference back as a coin gift |
 | D22 | Offline extras: **دوري الشلة** (per saved group, monthly, resets), **كارت الختام** (share image), **«ماتش تاني»** one tap (same people and rules, roles random) |
 | D24 | **Every screen fits every device** (owner, 2026-12-03): portrait and landscape phones, tablets, desktop and web. Player seats and pictures scale with the player count and the screen. Built into every UI phase (common brief «Responsive»); P9 unlocks the portrait lock and checks the whole app |
+| D25 | **Seats show the player's avatar** (owner, 2026-12-03) in the lobby and the match: the existing boy/girl art (initial when unspecified) in the round ring that lights while the player talks. No portrait choice. The card back only shows during the deal; a card face shows on a seat only when that role is public |
 | D23 | Server-only work that does not break 1.7.0 goes live as soon as it passes; everything else ships in one big update after every phase passes its gate and a device test |
 
 Process rules that also bind: mockups in HTML before any new screen (owner
