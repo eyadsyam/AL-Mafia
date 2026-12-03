@@ -9,6 +9,23 @@ The plan is `docs/plans/BIG-UPDATE-2026-12-PLAN.md`. Its §0 lists the owner's d
 - `docs/specs/19-new-roles.md` for any role work.
 - Grep before you read, and read ranges, not whole files.
 
+## Skills (the owner wants every useful skill used)
+Your skill scan stops early: `C:\Users\MO\.agents\skills` holds more than 2,000 entries. So open the SKILL.md files below by their exact path, `C:\Users\MO\.agents\skills\<name>\SKILL.md`. When a skill is not there, try `C:\Users\MO\.claude\skills\<name>\SKILL.md`. Read only the skills your phase needs, and apply them. The route table, «Routes by task type» in `C:\Users\MO\.agents\GIGS-SKILL-REGISTRY.md`, lists more.
+
+| Kind of work | Skills |
+|---|---|
+| Always | `systematic-debugging` before any fix, `test-driven-development`, `verification-before-completion` |
+| Server and SQL | `supabase`, `supabase-postgres-best-practices`, `api-and-interface-design`, `security-and-hardening` |
+| Flutter | `flutter-expert`, `flutter-apply-architecture-best-practices`, `flutter-add-widget-test`, `dart-add-unit-test`, `vgv-flutter-animations`, `flutter-build-responsive-layout` |
+| UI | `frontend-design`, `ui-ux-pro-max`, `impeccable`, `high-end-visual-design`, `emil-design-eng`, `accessibility`, plus `unslop` as a last pass |
+| Arabic copy | `arabic-natural-writing` |
+| Game rules and balance | `game-balance-check`, `game-design-review` |
+| Before the commit | `code-review-and-quality` |
+
+Skills raise the quality bar. They do not override this brief or the plan.
+
+Name the skills you used in your final report.
+
 ## Non-negotiables (breaking one fails the review)
 1. **Doc 05, zero leakage.** Nothing on any screen may differ by a player's role: same text length, timing, geometry and sounds. If a change could let a player infer another's role, stop and report.
 2. **`lib/engine/**` is pure Dart.** No Flutter imports, no `DateTime.now()`, no unseeded `Random()`.
