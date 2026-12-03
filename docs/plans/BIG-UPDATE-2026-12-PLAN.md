@@ -60,8 +60,9 @@ when their file sets do not overlap (listed per phase), started 100 s apart.
 | 1 | P1 server room clock | Codex | live (server only) |
 | 1 | M1 mockups: entry/create, rules picker, Sahra, new roles, league, end card | Claude → owner | — |
 | 2 | P2 one rules system (+30 offline) | Codex | app update |
-| 2 | P4a role rules spec + balance sims | Claude writes rules, Codex runs sims | — |
-| 3 | P4 new roles, engine + server + UI | Codex | app update (server parts flagged off) |
+| 2 | P4a role rules spec (`docs/specs/19-new-roles.md`, done 12-03) | Claude | — |
+| 3 | P4 step 1: engine only, then the balance run (Doc 19 §9); Claude fixes the minimums | Codex → Claude | — |
+| 3 | P4 steps 2–5: server + UI with the final minimums | Codex | app update (server parts flagged off) |
 | 3 | P4b role art | Codex images → owner | app update |
 | 4 | P3 4-player online + queue at 4 | Codex | app update (server flag) |
 | 4 | P5 prices, refund, Sahra entitlement | Codex | live where 1.7.0-safe |
@@ -197,7 +198,7 @@ one migration if the settings column needs a check, l10n, tests.
 
 ## P4a. Role rules and balance (Claude writes, Codex runs)
 
-Claude writes `docs/specs/16-new-roles.md`: exact rules for the four roles,
+Claude writes `docs/specs/19-new-roles.md`: exact rules for the four roles,
 night order, interactions, every message each seat sees, and the Doc 05 proof
 (what each other seat sees is identical). Codex then runs the engine fuzz
 (`test/integration/*fuzz*`) with each role at every table size 5–30 and the
@@ -205,7 +206,13 @@ three presets, 10,000 matches per cell, and writes the win-rate table to
 `build/review/role_balance.md`. Claude fixes the per-role minimums (D20) from
 it. Target: Mafia win rate 40–55% with the role in, never outside 35–60%.
 
-Working rules (Claude's draft, to be finalised in Doc 16):
+**Order (fixed 12-03).** The engine has none of the four roles yet, so the
+balance run cannot come first. P4 step 1 (engine only) lands, then Codex
+runs the sims of Doc 19 §9, then Claude writes the final minimums into
+Doc 19 §2, then P4 steps 2–5. Doc 19 supersedes the draft rules below where
+they differ (the Undertaker grid, the Godfather tie-break, the win check).
+
+Working rules (Claude's draft, to be finalised in Doc 19):
 - **الحارس** (town, free, ≥6): night target = any other living player, not
   himself. If the Mafia's kill targets his ward, the kill lands on the Guard
   instead. The Doctor's protection applies to whoever the kill finally lands
@@ -230,7 +237,7 @@ Working rules (Claude's draft, to be finalised in Doc 16):
 **Build.**
 1. Engine (`lib/engine/models/enums.dart`, `match_engine.dart`, `resolver.dart`,
    `legal_moves.dart`, win checks, deck rules in `optional_roles.dart`):
-   the four roles exactly as Doc 16. New `*Enabled` flags like the existing
+   the four roles exactly as Doc 19. New `*Enabled` flags like the existing
    three.
 2. Server (`supabase/functions/_shared/*` night and ballot cores,
    `submit_night_action`, `resolve_night`, `resolve_vote`, `start_match`,
@@ -246,7 +253,7 @@ Working rules (Claude's draft, to be finalised in Doc 16):
    the morning text never reveals a guard or an undertaker check; the
    Godfather's first answer looks exactly like a citizen answer.
 
-**Tests.** Engine unit tests per rule in Doc 16; fuzz includes the four roles
+**Tests.** Engine unit tests per rule in Doc 19; fuzz includes the four roles
 (required reaches: `guard intercepted`, `undertaker read`, `jester voted out`,
 `godfather masked`); server tests per role; parity; Doc 05 widget tests
 (night screens identical in size/time across roles).

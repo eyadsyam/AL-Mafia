@@ -6,7 +6,7 @@ The plan is `docs/plans/BIG-UPDATE-2026-12-PLAN.md`. Its §0 lists the owner's d
 ## Read before coding
 - `CLAUDE.md` (non-negotiables).
 - `docs/specs/05-zero-leakage-spec.md`, the parts your phase touches.
-- `docs/specs/16-new-roles.md` for any role work.
+- `docs/specs/19-new-roles.md` for any role work.
 - Grep before you read, and read ranges, not whole files.
 
 ## Non-negotiables (breaking one fails the review)

@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>التحديث الكبير: النماذج</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ground:#0F0F0F; --raised:#1A1A1A; --overlay:#252525; --line:#313131;
+  --bone:#C2BDB2; --muted:#908C83; --silver:#67635F; --ink:#141414;
+  --page:#0A0A0A; --pagetext:#C2BDB2; --pagemuted:#908C83;
+  --ad:#1d2a22; --adline:#2f4a39; --pick:#3a3326;
+}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){--page:#E9E6E0;--pagetext:#1A1A1A;--pagemuted:#4A4740}}
+:root[data-theme="light"]{--page:#E9E6E0;--pagetext:#1A1A1A;--pagemuted:#4A4740}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--page);color:var(--pagetext);font-family:"IBM Plex Sans Arabic",sans-serif;line-height:1.6;letter-spacing:0;padding:24px 16px 48px}
+h1,h2,h3,b,.btn,.title{font-family:Cairo,sans-serif;letter-spacing:0}
+header{max-width:1100px;margin:0 auto 20px}
+header h1{font-size:24px}
+header p{color:var(--pagemuted);font-size:15px;max-width:820px}
+nav{max-width:1100px;margin:0 auto 28px;display:flex;flex-wrap:wrap;gap:8px}
+nav a{font-family:Cairo;font-weight:700;font-size:14px;color:var(--pagetext);border:1px solid var(--pagemuted);border-radius:999px;padding:4px 14px;text-decoration:none}
+section{max-width:1100px;margin:0 auto 48px}
+section>h2{font-size:20px;margin-bottom:4px}
+section>p.why{color:var(--pagemuted);font-size:14px;margin-bottom:16px;max-width:780px}
+.row{display:flex;gap:20px;flex-wrap:wrap;justify-content:flex-start}
+.col{display:flex;flex-direction:column;gap:8px;align-items:center}
+.tag{font-family:Cairo;font-weight:700;font-size:13px;color:var(--pagemuted)}
+.tag.rec{color:var(--pagetext)}
+.phone{width:300px;max-width:100%;height:620px;background:var(--ground);color:var(--bone);border:1px solid var(--line);border-radius:26px;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.screen{flex:1;display:flex;flex-direction:column;gap:12px;padding:18px 16px;min-height:0;position:relative}
+.center{justify-content:center;align-items:center;text-align:center}
+.title{font-size:24px;font-weight:800}
+.title.s{font-size:19px}
+.sub{color:var(--muted);font-size:14px}
+.btn{background:var(--bone);color:var(--ink);border-radius:14px;text-align:center;padding:12px;font-weight:800;font-size:16px;width:100%}
+.btn.sec2{background:var(--raised);color:var(--bone);border:1px solid var(--line);font-weight:700;font-size:15px}
+.btn.ghost{background:transparent;color:var(--muted);font-weight:700;padding:6px}
+.pair{display:flex;gap:8px}
+.pair .btn{padding:10px;font-size:14px}
+.band{height:62px;flex:0 0 62px;border-top:1px solid var(--line);background:var(--ground);display:flex;align-items:center;justify-content:center;padding:6px 10px}
+.band .ad{width:100%;height:100%;border:1px dashed var(--adline);background:var(--ad);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#7fa58c}
+.top{display:flex;justify-content:space-between;color:var(--muted);font-size:18px;align-items:center}
+.corner{display:flex;gap:6px}
+.corner span{width:30px;height:30px;border-radius:9px;background:var(--raised);border:1px solid var(--line)}
+.sec{font-family:Cairo;font-weight:700;font-size:13px;color:var(--muted);margin-top:4px;display:flex;justify-content:space-between;align-items:center}
+.chips{display:flex;gap:6px}
+.chip{font-family:Cairo;font-weight:700;font-size:12px;border-radius:8px;padding:2px 10px;background:var(--bone);color:var(--ink)}
+.chip.o{background:transparent;color:var(--bone);border:1px solid var(--line)}
+.empty{border:1px solid var(--line);border-radius:14px;background:var(--raised);padding:14px;display:flex;flex-direction:column;gap:10px;align-items:stretch;text-align:center}
+.empty .head{font-family:Cairo;font-weight:800;font-size:16px}
+.bare{color:var(--muted);font-size:14px;text-align:center;padding:18px 0}
+.ok{display:flex;justify-content:space-between;align-items:center;background:var(--overlay);border:1px solid var(--line);border-radius:12px;padding:9px 12px;font-size:14px}
+.ok b{font-size:14px}
+.ok small{color:var(--muted);font-size:12px;font-family:Cairo;font-weight:700}
+.hero{flex:1;display:flex;align-items:center;justify-content:center}
+.art{width:150px;height:220px;border-radius:14px;border:1px solid var(--line);background:linear-gradient(170deg,#2a2a2a,#0f0f0f);box-shadow:0 18px 40px rgba(0,0,0,.6)}
+.live{display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;color:var(--bone);font-family:Cairo;font-weight:700;padding:4px 0}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--bone);box-shadow:0 0 0 3px rgba(194,189,178,.18)}
+.live small{color:var(--muted);font-weight:700}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.55);z-index:3}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--raised);border-top:1px solid var(--line);border-radius:20px 20px 0 0;padding:14px 16px 16px;display:flex;flex-direction:column;gap:12px;z-index:4}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 2px}
+.stars{display:flex;justify-content:center;gap:10px;font-size:30px;direction:ltr}
+.stars span{color:var(--silver)}
+.stars span.on{color:var(--bone)}
+.field{background:var(--overlay);border:1px solid var(--line);border-radius:10px;padding:10px;color:var(--muted);font-size:14px;min-height:64px}
+.res{display:flex;flex-direction:column;gap:6px;opacity:.5}
+.res .win{font-family:Cairo;font-weight:800;font-size:22px;text-align:center}
+.list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.item{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:var(--raised);border-bottom:1px solid var(--line);font-family:Cairo;font-weight:700;font-size:15px}
+.item:last-child{border-bottom:0}
+.item small{font-family:"IBM Plex Sans Arabic";font-weight:400;color:var(--muted);font-size:12px}
+.item.done{color:var(--silver)}
+.big{font-family:Cairo;font-weight:800;font-size:34px}
+.count{width:74px;height:74px;border-radius:50%;border:2px solid var(--bone);display:flex;align-items:center;justify-content:center;font-family:Cairo;font-weight:800;font-size:30px;margin:6px auto}
+.sound{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center;justify-content:center}
+.steps{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.step{font-family:Cairo;font-weight:700;font-size:14px;border:1px solid var(--pagemuted);border-radius:10px;padding:6px 12px;color:var(--pagetext)}
+.step.mark{border-width:2px}
+.step small{display:block;font-family:"IBM Plex Sans Arabic";font-weight:400;font-size:12px;color:var(--pagemuted)}
+.arrow{color:var(--pagemuted);font-family:Cairo}
+.notes{color:var(--pagemuted);font-size:14px;margin-top:12px;max-width:820px}
+.notes li{margin:4px 18px 0 0}
+.fix{max-width:1100px;margin:0 auto 32px;border:1px solid var(--pagemuted);border-radius:14px;padding:14px 16px;font-size:15px}
+.fix b{font-size:16px}
+.c{text-align:center}
+.hostcard{display:flex;gap:12px;align-items:center;background:var(--bone);color:var(--ink);border-radius:16px;padding:16px 14px}
+.hostcard b{font-family:Cairo;font-weight:800;font-size:20px;display:block}
+.hostcard small{font-size:13px;color:#3a3833}
+.crown{font-size:28px;line-height:1}
+.crown.sm{font-size:16px;color:var(--bone)}
+.mini{font-family:Cairo;font-weight:800;font-size:13px;background:var(--bone);color:var(--ink);border-radius:9px;padding:3px 12px;white-space:nowrap}
+.mini.o{background:transparent;color:var(--bone);border:1px solid var(--line)}
+.mini.off{background:transparent;color:var(--silver);border:1px solid var(--line)}
+.item.flat{border:1px solid var(--line);border-radius:10px;text-align:right}
+.btn small.inl{display:block;font-family:"IBM Plex Sans Arabic";font-weight:400;font-size:12px;color:var(--muted)}
+.rules{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--line);background:var(--raised);border-radius:14px;padding:10px 12px}
+.rules b{font-family:Cairo;font-weight:800;font-size:16px;display:block}
+.rules small{color:var(--muted);font-size:12px}
+.rules.wide{width:100%;text-align:center;justify-content:center}
+.seats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.seat{border:1px solid var(--line);background:var(--raised);border-radius:12px;padding:10px 4px 6px;text-align:center;font-family:Cairo;font-weight:700;font-size:12px;min-height:54px;position:relative;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:flex-end;justify-content:center}
+.seat i{position:absolute;top:3px;left:0;right:0;font-style:normal;font-size:13px}
+.seat.host{border-color:var(--bone)}
+.seat.me{border-style:dashed;border-color:var(--bone)}
+.seat.free{color:var(--silver);border-style:dashed;background:transparent}
+.seat.out{color:var(--silver);opacity:.5}
+.seat.talk{border-color:var(--bone);box-shadow:0 0 0 2px rgba(194,189,178,.25)}
+.screen.dim{opacity:.35}
+.sheet.tall{max-height:92%;overflow:hidden}
+.way{position:relative;border:1px solid var(--line);background:var(--overlay);border-radius:14px;padding:10px 12px}
+.way b{font-family:Cairo;font-weight:800;font-size:16px;display:block}
+.way small{color:var(--muted);font-size:12px}
+.way.on{border-color:var(--bone);border-width:2px}
+.way .tick,.way .chev{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-family:Cairo;font-weight:800}
+.step2{font-family:Cairo;font-weight:800;font-size:14px;direction:ltr}
+.seg{display:flex;gap:4px;align-items:center;font-size:11px;color:var(--muted)}
+.seg i{font-style:normal;font-family:Cairo;font-weight:700;font-size:12px;border:1px solid var(--line);border-radius:7px;padding:0 7px;color:var(--bone)}
+.seg i.on{background:var(--bone);color:var(--ink)}
+.tog{width:38px;height:22px;border-radius:11px;background:var(--overlay);border:1px solid var(--line);position:relative;flex:0 0 38px}
+.tog::after{content:"";position:absolute;top:2px;right:2px;width:16px;height:16px;border-radius:50%;background:var(--silver)}
+.tog.on{background:var(--bone)}
+.tog.on::after{right:auto;left:2px;background:var(--ink)}
+.pill{font-family:Cairo;font-weight:800;font-size:12px;border:1px solid var(--line);border-radius:8px;padding:1px 8px;color:var(--muted)}
+.sahra{border:1px solid var(--line);border-radius:18px;padding:14px;background:radial-gradient(120% 90% at 50% 0%,#24211b,var(--raised));display:flex;flex-direction:column;gap:10px}
+.sahra.thu{background:radial-gradient(120% 90% at 50% 0%,#2b261c,var(--raised));border-color:#5a5243}
+.sahra.off{background:var(--raised)}
+.sline{display:flex;align-items:center;gap:8px;font-family:Cairo}
+.sline b{font-weight:800;font-size:17px}
+.sline small{color:var(--muted);font-weight:700;margin-right:auto}
+.mode{border:1px solid var(--line);background:var(--ground);border-radius:14px;padding:12px;text-align:center}
+.mode small{color:var(--muted);font-family:Cairo;font-weight:700;font-size:12px;display:block}
+.mode b{font-family:Cairo;font-weight:800;font-size:26px;display:block}
+.mode span{font-size:13px;color:var(--bone)}
+.stamps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.stamps i{font-style:normal;aspect-ratio:1;border-radius:50%;border:1px dashed var(--line);display:flex;align-items:center;justify-content:center;text-align:center;font-family:Cairo;font-weight:700;font-size:10px;color:var(--silver);padding:4px;line-height:1.3}
+.stamps i.on{border:2px solid var(--bone);color:var(--bone)}
+.rolehead{display:flex;gap:12px;align-items:center}
+.art.sm{width:64px;height:92px;flex:0 0 64px}
+.rules-list{font-size:14px;color:var(--bone);margin-right:18px;display:flex;flex-direction:column;gap:4px}
+.cards4{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cards4>div{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.cards4 .art.sm{width:100%;height:150px}
+.cards4 b{font-family:Cairo;font-weight:800;font-size:15px}
+.cards4 small{color:var(--muted);font-size:11px;line-height:1.6}
+.league{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.lr{display:grid;grid-template-columns:26px 1fr 40px 44px;gap:6px;padding:9px 12px;border-bottom:1px solid var(--line);background:var(--raised);font-family:Cairo;font-weight:700;font-size:14px;align-items:center}
+.lr:last-child{border-bottom:0}
+.lr span:nth-child(n+3){text-align:center}
+.lr span:nth-child(2){overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.lr.head{background:var(--overlay);color:var(--muted);font-size:12px}
+.lr.first{border-right:3px solid var(--bone)}
+.endcard{flex:1;border:1px solid var(--line);border-radius:18px;background:radial-gradient(110% 80% at 50% 0%,#26231d,var(--ground));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;text-align:center}
+.endcard>small{color:var(--muted);font-family:Cairo;font-weight:700;font-size:12px}
+.endcard .win{font-family:Cairo;font-weight:800;font-size:30px}
+.endcard .roles{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%}
+.endcard .roles span{border:1px solid var(--line);border-radius:10px;padding:5px;font-size:12px;color:var(--muted);display:flex;flex-direction:column}
+.endcard .roles b{font-family:Cairo;font-size:14px;color:var(--bone)}
+.tab{max-width:860px;aspect-ratio:16/10;margin:0 0 20px;background:var(--ground);color:var(--bone);border:1px solid var(--line);border-radius:26px;display:grid;grid-template-columns:1fr 1.3fr;gap:24px;padding:28px}
+.tl{display:flex;flex-direction:column;gap:14px;justify-content:center}
+.tr{display:flex;align-items:center}
+.seats.wide4{width:100%}
+.seats.wide4 .seat{min-height:84px;font-size:clamp(11px,1.5vw,15px);padding:10px 2px 6px}
+@media (max-width:700px){.tab{grid-template-columns:1fr;aspect-ratio:auto}}
+</style>
+</head>
+<body>
+<header>
+<h1>التحديث الكبير: نماذج الشاشات</h1>
+<p>كل شاشة هنا جاية من قرارات جلسة الأسئلة (D1–D22 في الخطة). الألوان والخطوط هي هوية المافيا اللي اتعمدت قبل كده. وافق أو علّق على كل قسم، وبعدها يبدأ تنفيذه.</p>
+</header>
+<nav>
+<a href="#m1">1 · دخول الأونلاين</a><a href="#m2">2 · أوضة الهوست</a><a href="#m3">3 · طريقة اللعب</a><a href="#m4">4 · السهرة</a><a href="#m5">5 · الأدوار الجديدة</a><a href="#m6">6 · دوري الشلة</a><a href="#m7">7 · كارت الختام</a><a href="#m8">8 · التابلت</a>
+</nav>
+
+<!-- M1 -->
+<section id="m1">
+<h2>1 · دخول الأونلاين: صحابك الأول</h2>
+<p class="why">«اعمل أوضة» لمسة واحدة. تحتها صحابك اللي فاتحين دلوقتي وكل واحد فين. اللعب مع ناس متعرفهمش تحت. لو مفيش حد من صحابك، بنوريك أقرب أوضة فيها ناس.</p>
+<div class="row">
+ <div class="col"><span class="tag rec">صحابك فاتحين</span>
+  <div class="phone"><div class="screen">
+   <div class="top"><span>‹</span><span class="title s">أونلاين</span><span class="corner"><span></span></span></div>
+   <div class="hostcard"><span class="crown">♛</span><div><b>اعمل أوضة</b><small>أوضتك، وانت اللي بتختار طريقة اللعب</small></div></div>
+   <div class="sec"><span>صحابك أونلاين دلوقتي</span><span class="chip o">3</span></div>
+   <div class="list">
+    <div class="item"><span>سارة<br><small>في أوضة · 5 من 8</small></span><span class="mini">ادخل</span></div>
+    <div class="item"><span>كريم<br><small>متاح</small></span><span class="mini o">اعزمه</span></div>
+    <div class="item"><span>نور<br><small>في ماتش</small></span><span class="mini off">بيلعب</span></div>
+   </div>
+   <div class="sec"><span>مع ناس متعرفهمش</span></div>
+   <div class="btn sec2">العب مع أي حد<small class="inl">7 بيدوروا دلوقتي</small></div>
+   <div class="btn ghost">عندك كود؟</div>
+  </div><div class="band"><div class="ad">إعلان</div></div></div>
+ </div>
+ <div class="col"><span class="tag">مفيش صحاب فاتحين</span>
+  <div class="phone"><div class="screen">
+   <div class="top"><span>‹</span><span class="title s">أونلاين</span><span class="corner"><span></span></span></div>
+   <div class="hostcard"><span class="crown">♛</span><div><b>اعمل أوضة</b><small>أوضتك، وانت اللي بتختار طريقة اللعب</small></div></div>
+   <div class="empty"><div class="head">صحابك مش فاتحين دلوقتي</div>
+    <div class="item flat"><span>أوضة مها<br><small>كلاسيكية · 6 من 8</small></span><span class="mini">ادخل</span></div>
+    <span class="sub">أقرب أوضة فيها ناس</span></div>
+   <div class="sec"><span>مع ناس متعرفهمش</span></div>
+   <div class="btn sec2">العب مع أي حد<small class="inl">بيتعمل ماتش من 4</small></div>
+   <div class="btn ghost">عندك كود؟</div>
+  </div><div class="band"><div class="ad">إعلان</div></div></div>
+ </div>
+</div>
+<ul class="notes"><li>لو مفيش أوضة فيها ناس خالص، الكارت ده بيختفي وبيفضل «اعمل أوضة» هو الأساسي (D4).</li><li>«العب مع أي حد» هو الطابور: بيتعمل ماتش أول ما يبقوا 4 ولحد 8 (D5).</li></ul>
+</section>
+
+<!-- M2 -->
+<section id="m2">
+<h2>2 · الأوضة بتاعة الهوست</h2>
+<p class="why">الأوضة باسمه، وعليها تاج. كارت «طريقة اللعب» باين للكل، والهوست بس اللي يغيّره. الزرار الكبير هو «ابعت اللينك». في الأوض العامة الماتش بيبدأ لوحده بعد 20 ثانية من ما العدد يكمل.</p>
+<div class="row">
+ <div class="col"><span class="tag rec">الهوست</span>
+  <div class="phone"><div class="screen">
+   <div class="top"><span>‹</span><span class="title s"><span class="crown sm">♛</span> أوضة إياد</span><span class="chip o">K7Q2MX</span></div>
+   <div class="rules"><div><b>كلاسيكية</b><small>8 لاعبين · نقاش 5 دقايق · الأدوار: دكتور، محقق، الحارس</small></div><span class="mini o">غيّر</span></div>
+   <div class="seats">
+    <div class="seat host"><i>♛</i>إياد</div><div class="seat">سارة</div><div class="seat">كريم</div><div class="seat">مها</div><div class="seat">عبدالرحمن محمد</div><div class="seat free">فاضي</div><div class="seat free">فاضي</div><div class="seat free">فاضي</div>
+   </div>
+   <div class="sub c">5 من 8 · ناقص 3</div>
+   <div class="btn">ابعت اللينك</div>
+   <div class="btn sec2">ابدأ دلوقتي</div>
+  </div></div>
+ </div>
+ <div class="col"><span class="tag">ضيف</span>
+  <div class="phone"><div class="screen">
+   <div class="top"><span>‹</span><span class="title s"><span class="crown sm">♛</span> أوضة إياد</span><span class="chip o">K7Q2MX</span></div>
+   <div class="rules"><div><b>كلاسيكية</b><small>8 لاعبين · نقاش 5 دقايق · الأدوار: دكتور، محقق، الحارس</small></div></div>
+   <div class="seats">
+    <div class="seat host"><i>♛</i>إياد</div><div class="seat">سارة</div><div class="seat">كريم</div><div class="seat">مها</div><div class="seat me">إنت</div><div class="seat free">فاضي</div><div class="seat free">فاضي</div><div class="seat free">فاضي</div>
+   </div>
+   <div class="sub c">مستنيين إياد يبدأ</div>
+   <div class="btn">ابعت اللينك</div>
+  </div></div>
+ </div>
+ <div class="col"><span class="tag">أوضة عامة كملت</span>
+  <div class="phone"><div class="screen center">
+   <div class="title s">الأوضة كملت</div>
+   <div class="count">20</div>
+   <div class="sub">الماتش هيبدأ لوحده</div>
+   <div class="rules wide"><div><b>كلاسيكية</b><small>8 لاعبين</small></div></div>
+  </div></div>
+ </div>
+</div>
+<ul class="notes"><li>شكل الأوضة اللي الهوست شاريه بيلبس الأوضة كلها (الخلفية والإطار)، والضيوف بيشوفوه (D14).</li><li>لو الهوست خرج، التاج بيروح للي بعده، و«طريقة اللعب» متخزنة على السيرفر فمبتضيعش (D8).</li></ul>
+</section>
+
+<!-- M3 -->
+<section id="m3">
+<h2>3 · طريقة اللعب (نفس الشيت أوفلاين وأونلاين)</h2>
+<p class="why">تلات طرق جاهزة كارت لكل واحدة، و«براحتك» تحتهم بالتفاصيل. نفس الأسامي ونفس الخطوات في الأوفلاين والأونلاين. آخر طريقة لعبت بيها بتفتح لوحدها.</p>
+<div class="row">
+ <div class="col"><span class="tag rec">الطرق الجاهزة</span>
+  <div class="phone"><div class="screen dim">
+   <div class="title s">أوضة إياد</div></div>
+   <div class="scrim"></div>
+   <div class="sheet tall"><div class="grab"></div>
+    <div class="title s">طريقة اللعب</div>
+    <div class="way"><b>سريعة</b><small>نقاش 3 دقايق · دور اللي مات بيبان</small></div>
+    <div class="way on"><b>كلاسيكية</b><small>نقاش 5 دقايق · كل ميزة شغالة</small><span class="tick">✓</span></div>
+    <div class="way"><b>قاسية</b><small>مافيا أكتر · مفيش دكتور · من 8</small></div>
+    <div class="way"><b>براحتك</b><small>إنت اللي تحدد كل حاجة</small><span class="chev">‹</span></div>
+    <div class="btn">تمام</div>
+   </div>
+  </div>
+ </div>
+ <div class="col"><span class="tag">براحتك</span>
+  <div class="phone"><div class="screen dim"><div class="title s">أوضة إياد</div></div>
+   <div class="scrim"></div>
+   <div class="sheet tall"><div class="grab"></div>
+    <div class="title s">براحتك</div>
+    <div class="list">
+     <div class="item"><span>المافيا</span><span class="step2">− 2 +</span></div>
+     <div class="item"><span>النقاش</span><span class="seg"><i>3</i><i class="on">5</i><i>7</i> دقايق</span></div>
+     <div class="item"><span>الكلمة</span><span class="seg"><i>30</i><i class="on">45</i><i>60</i> ثانية</span></div>
+     <div class="item"><span>الدكتور</span><span class="tog on"></span></div>
+     <div class="item"><span>الحارس<br><small>من 6</small></span><span class="tog on"></span></div>
+     <div class="item"><span>التُّربي<br><small>من 6</small></span><span class="tog"></span></div>
+     <div class="item"><span>الشيخ<br><small>من 6</small></span><span class="tog"></span></div>
+    </div>
+    <div class="btn">تمام</div>
+   </div>
+  </div>
+ </div>
+</div>
+<ul class="notes"><li>«براحتك» بتظهر دايمًا في أوض الصحاب. الأوض العامة والطابور بالتلات طرق الجاهزة بس (D9).</li><li>«قاسية» بتبان من 8 لاعبين. أي دور قبل الحد الأدنى بتاعه بيبقى مطفي ومكتوب جنبه «من 6».</li><li>الأوفلاين لحد 30 لاعب، والأونلاين لحد 15 (D10).</li></ul>
+</section>
+
+<!-- M4 -->
+<section id="m4">
+<h2>4 · السهرة</h2>
+<p class="why">كل يوم من 8 بالليل لحد 12 بتوقيت مصر، أونلاين بس. في السهرة كل أدوار المتجر مفتوحة ببلاش، وفيه «طريقة الليلة». اللي يلعبها ياخد XP ×2 وختم الطريقة دي. الأربع ختمات بيدوا إطار. يوم الخميس اسمها «سهرة الخميس» والـ XP ×3.</p>
+<div class="row">
+ <div class="col"><span class="tag rec">الرئيسية وقت السهرة</span>
+  <div class="phone"><div class="screen">
+   <div class="top"><span class="corner"><span></span></span><span class="title s">سيد المافيا</span><span class="corner"><span></span></span></div>
+   <div class="sahra">
+    <div class="sline"><span class="dot"></span><b>السهرة شغالة</b><small>لحد 12</small></div>
+    <div class="mode"><small>طريقة الليلة</small><b>الظلال</b><span>XP ×2 · كل أدوار المتجر مفتوحة</span></div>
+    <div class="stamps"><i class="on">الظلال</i><i>القاسية</i><i>كل الأدوار</i><i>الهمس المكشوف</i></div>
+    <div class="btn">العب السهرة</div>
+   </div>
+   <div class="btn sec2">العب على الترابيزة</div>
+  </div><div class="band"><div class="ad">إعلان</div></div></div>
+ </div>
+ <div class="col"><span class="tag">سهرة الخميس</span>
+  <div class="phone"><div class="screen">
+   <div class="top"><span class="corner"><span></span></span><span class="title s">سيد المافيا</span><span class="corner"><span></span></span></div>
+   <div class="sahra thu">
+    <div class="sline"><span class="dot"></span><b>سهرة الخميس</b><small>لحد 12</small></div>
+    <div class="mode"><small>طريقة الليلة</small><b>كل الأدوار</b><span>XP ×3 · كل أدوار المتجر مفتوحة</span></div>
+    <div class="stamps"><i class="on">الظلال</i><i class="on">القاسية</i><i>كل الأدوار</i><i>الهمس المكشوف</i></div>
+    <div class="btn">العب السهرة</div>
+   </div>
+   <div class="btn sec2">العب على الترابيزة</div>
+  </div><div class="band"><div class="ad">إعلان</div></div></div>
+ </div>
+ <div class="col"><span class="tag">قبل السهرة</span>
+  <div class="phone"><div class="screen">
+   <div class="top"><span class="corner"><span></span></span><span class="title s">سيد المافيا</span><span class="corner"><span></span></span></div>
+   <div class="sahra off">
+    <div class="sline"><b>السهرة الجاية</b><small>النهارده الساعة 8</small></div>
+    <div class="stamps"><i class="on">الظلال</i><i>القاسية</i><i>كل الأدوار</i><i>الهمس المكشوف</i></div>
+    <div class="btn sec2">فكّرني</div>
+   </div>
+   <div class="btn">العب على الترابيزة</div>
+  </div><div class="band"><div class="ad">إعلان</div></div></div>
+ </div>
+</div>
+<ul class="notes"><li>«فكّرني» بيشغّل إشعار الساعة 8. الطابور والإشعار بيمشوا على طريقة الليلة، وأوض الصحاب تقدر تختار أي طريقة (D12).</li><li>السهرة بدل «ليلة اللعب» القديمة، وسهرة الخميس بدل ليلة الخميس (D11).</li></ul>
+</section>
+
+<!-- M5 -->
+<section id="m5">
+<h2>5 · الأدوار الجديدة</h2>
+<p class="why">أربع أدوار. الحارس والتُّربي ببلاش. المهرج والعرّاب في المتجر بـ 3,000، وببلاش أونلاين وقت السهرة. كل دور ليه حد أدنى للعدد. الكروت الحقيقية Codex هيرسمها بستايلنا بعد ما توافق على القواعد.</p>
+<div class="row">
+ <div class="col"><span class="tag rec">صف الأدوار في التجهيز</span>
+  <div class="phone"><div class="screen">
+   <div class="top"><span>‹</span><span class="title s">الأدوار</span><span class="corner"></span></div>
+   <div class="sub">9 لاعبين</div>
+   <div class="list">
+    <div class="item"><span>المافيا</span><span class="step2">− 2 +</span></div>
+    <div class="item"><span>الدكتور</span><span class="tog on"></span></div>
+    <div class="item"><span>المحقق</span><span class="tog on"></span></div>
+    <div class="item"><span>الحارس<br><small>من 6</small></span><span class="tog on"></span></div>
+    <div class="item"><span>التُّربي<br><small>من 6</small></span><span class="tog"></span></div>
+    <div class="item"><span>المهرج<br><small>من 7 · مع المافيا</small></span><span class="tog"></span></div>
+    <div class="item"><span>العرّاب<br><small>من 8 · مع المافيا</small></span><span class="pill">3,000</span></div>
+   </div>
+   <div class="btn">كمّل</div>
+  </div></div>
+ </div>
+ <div class="col"><span class="tag">شيت المهرج</span>
+  <div class="phone"><div class="screen dim"><div class="title s">الأدوار</div></div>
+   <div class="scrim"></div>
+   <div class="sheet tall"><div class="grab"></div>
+    <div class="rolehead"><div class="art sm"></div><div><div class="title s">المهرج</div><span class="chip o">مع المافيا</span></div></div>
+    <ul class="rules-list"><li>المافيا عارفينه وهو عارفهم.</li><li>مبيقتلش. بالليل بيشوف المافيا اختاروا مين.</li><li>لو البلد طلّعته بالتصويت، المافيا تكسب على طول.</li><li>لو مات بالليل أو بالقناص، بيخرج عادي.</li></ul>
+    <div class="btn">تمام</div>
+   </div>
+  </div>
+ </div>
+ <div class="col"><span class="tag">الكروت الأربعة</span>
+  <div class="phone"><div class="screen">
+   <div class="cards4">
+    <div><div class="art sm"></div><b>الحارس</b><small>بيموت بدل اللي بيحرسه</small></div>
+    <div><div class="art sm"></div><b>التُّربي</b><small>بيعرف دور واحد ميت</small></div>
+    <div><div class="art sm"></div><b>المهرج</b><small>لو اتصوّت عليه المافيا تكسب</small></div>
+    <div><div class="art sm"></div><b>العرّاب</b><small>المحقق بيشوفه مواطن أول مرة</small></div>
+   </div>
+  </div></div>
+ </div>
+</div>
+<ul class="notes"><li>شاشة الليل لكل الأدوار الجديدة بنفس شكل وتوقيت باقي الأدوار (Doc 05). لما التُّربي يبقى في الماتش، شبكة الليل عند الكل بتعرض اللي ماتوا كمان، باهتين، فمحدش شاشته تختلف.</li><li>القواعد كلها في <code>docs/specs/19-new-roles.md</code>.</li></ul>
+</section>
+
+<!-- M6 -->
+<section id="m6">
+<h2>6 · دوري الشلة (أوفلاين)</h2>
+<p class="why">لكل شلة متسجلة دوري شهري. الفوز بيدي نقط، والجدول بيتصفّر أول كل شهر. مش مرتبط بالأونلاين.</p>
+<div class="row">
+ <div class="col"><span class="tag rec">جدول الشهر</span>
+  <div class="phone"><div class="screen">
+   <div class="top"><span>‹</span><span class="title s">شلة الجمعة</span><span class="corner"></span></div>
+   <div class="sub c">دوري ديسمبر · 14 ماتش</div>
+   <div class="league">
+    <div class="lr head"><span>#</span><span>اللاعب</span><span>فوز</span><span>نقط</span></div>
+    <div class="lr first"><span>1</span><span>سارة</span><span>9</span><span>27</span></div>
+    <div class="lr"><span>2</span><span>إياد</span><span>8</span><span>24</span></div>
+    <div class="lr"><span>3</span><span>كريم</span><span>7</span><span>20</span></div>
+    <div class="lr"><span>4</span><span>عبدالرحمن محمد</span><span>5</span><span>15</span></div>
+    <div class="lr"><span>5</span><span>مها</span><span>4</span><span>12</span></div>
+   </div>
+   <div class="sub c">بيتصفّر أول يناير</div>
+   <div class="btn">العبوا ماتش</div>
+  </div></div>
+ </div>
+</div>
+<ul class="notes"><li>النقط: 3 للفوز مع الفريق اللي كسب، و1 للي لعب وخسر. ده اقتراح، وتقدر تغيّره.</li></ul>
+</section>
+
+<!-- M7 -->
+<section id="m7">
+<h2>7 · كارت الختام و«ماتش تاني»</h2>
+<p class="why">آخر الماتش: صورة تتشارك فيها النتيجة وأدوار الكل. «ماتش تاني» لمسة واحدة: نفس الناس ونفس الطريقة، والأدوار بتتوزع من جديد عشوائي.</p>
+<div class="row">
+ <div class="col"><span class="tag rec">النتيجة</span>
+  <div class="phone"><div class="screen">
+   <div class="endcard">
+    <small>سيد المافيا</small>
+    <div class="win">الشعب كسب</div>
+    <div class="sub">9 لاعبين · 3 ليالي · كلاسيكية</div>
+    <div class="roles">
+     <span><b>سارة</b>محقق</span><span><b>إياد</b>مافيا</span><span><b>كريم</b>دكتور</span><span><b>مها</b>الحارس</span><span><b>نور</b>مافيا</span><span><b>عمر</b>مواطن</span>
+    </div>
+    <small>saidalmafia.app</small>
+   </div>
+   <div class="pair"><div class="btn">ماتش تاني</div><div class="btn sec2">شارك</div></div>
+  </div></div>
+ </div>
+ <div class="col"><span class="tag">المهرج كسّب المافيا</span>
+  <div class="phone"><div class="screen">
+   <div class="endcard">
+    <small>سيد المافيا</small>
+    <div class="win">المافيا كسبت</div>
+    <div class="sub">المهرج خرج بالتصويت</div>
+    <div class="roles">
+     <span><b>كريم</b>المهرج</span><span><b>إياد</b>العرّاب</span><span><b>سارة</b>محقق</span><span><b>مها</b>دكتور</span>
+    </div>
+    <small>saidalmafia.app</small>
+   </div>
+   <div class="pair"><div class="btn">ماتش تاني</div><div class="btn sec2">شارك</div></div>
+  </div></div>
+ </div>
+</div>
+</section>
+
+<!-- M8 -->
+<section id="m8">
+<h2>8 · التابلت بالعرض</h2>
+<p class="why">اللي كتب الريفيو بيلعب على Xiaomi Pad 7. أندرويد 16 بيتجاهل قفل الاتجاه على الشاشات الكبيرة، فالأوضة والترابيزة لازم يشتغلوا بالعرض: عمودين بدل عمود واحد.</p>
+<div class="tab"><div class="tl">
+  <div class="title s"><span class="crown sm">♛</span> أوضة إياد</div>
+  <div class="rules"><div><b>كلاسيكية</b><small>8 لاعبين · نقاش 5 دقايق</small></div><span class="mini o">غيّر</span></div>
+  <div class="btn">ابعت اللينك</div><div class="btn sec2">ابدأ دلوقتي</div>
+ </div><div class="tr">
+  <div class="seats wide4">
+   <div class="seat host"><i>♛</i>إياد</div><div class="seat">سارة</div><div class="seat">كريم</div><div class="seat">مها</div><div class="seat">عبدالرحمن محمد</div><div class="seat free">فاضي</div><div class="seat free">فاضي</div><div class="seat free">فاضي</div>
+  </div>
+ </div></div>
+<div class="tab"><div class="tl">
+  <div class="title s">النقاش · اليوم 2</div>
+  <div class="count">3:12</div>
+  <div class="sub c">الكلمة مع سارة</div>
+  <div class="btn sec2">اطلب الكلمة</div>
+ </div><div class="tr">
+  <div class="seats wide4">
+   <div class="seat">إياد</div><div class="seat talk">سارة</div><div class="seat">كريم</div><div class="seat out">مها</div><div class="seat">عبدالرحمن محمد</div><div class="seat">نور</div><div class="seat out">عمر</div><div class="seat">هبة</div>
+  </div>
+ </div></div>
+<ul class="notes"><li>هنتأكد على 1280×800 و800×1280 وكمان الموبايل بالعرض 640×360، بأسامي طولها 20 حرف.</li></ul>
+</section>
+</body>
+</html>
