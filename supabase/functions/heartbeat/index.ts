@@ -12,9 +12,10 @@
  * anyway.
  */
 import { fail, handler, loadMembership, ok } from "../_shared/api.ts";
+import { readClientBuild } from "../_shared/client_build.ts";
 
 Deno.serve(handler(async (req, userId, db) => {
-  const { roomId } = await req.json();
+  const { roomId, client_build } = await req.json();
   if (!roomId) return fail("BAD_REQUEST", "roomId required");
 
   const me = await loadMembership(db, roomId, userId);
@@ -27,9 +28,10 @@ Deno.serve(handler(async (req, userId, db) => {
   // M3 — the beat lands in the unpublished `room_presence`. `room_players`
   // (and so the room's Realtime stream) only changes when this seat's state
   // does: coming back from away, or from a stale disconnect.
-  const { data: seated, error } = await db.rpc("presence_beat", {
+  const { data: seated, error } = await db.rpc("presence_beat_with_build", {
     p_room: roomId,
     p_user: userId,
+    p_client_build: readClientBuild(client_build),
   });
   if (error) throw error;
   if (seated !== true) return fail("NOT_A_MEMBER", "you are not in that room", 403);

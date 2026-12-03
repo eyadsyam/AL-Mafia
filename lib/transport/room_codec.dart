@@ -455,6 +455,7 @@ MatchSettings settingsFromJson(Object? value) {
   if (value is! Map) return const MatchSettings();
   const defaults = MatchSettings();
   return defaults.copyWith(
+    fourPlayerOnline: value['fourPlayerOnline'] == true,
     speechSeconds: (value['speechSeconds'] as num?)?.toInt(),
     discussionMode: switch (value['discussionMode']) {
       'free' => DiscussionMode.free,

@@ -1,3 +1,4 @@
+import '../four_player_deck.dart';
 import 'enums.dart';
 import 'match_settings.dart';
 import 'player.dart';
@@ -52,8 +53,16 @@ class Match {
     this.outcome,
   });
 
-  /// Validation: player count must be 5–30.
-  bool get isPlayerCountValid => players.length >= 5 && players.length <= 30;
+  /// A roster of four is valid with the fixed online deck.
+  bool get isPlayerCountValid {
+    if (players.length != 4) return players.length >= 5 && players.length <= 30;
+    if (!settings.fourPlayerOnline) return false;
+    final counts = <Role, int>{};
+    for (final player in players) {
+      counts.update(player.role, (count) => count + 1, ifAbsent: () => 1);
+    }
+    return isFourPlayerDeck(counts);
+  }
 
   /// Validation: seating indices must be contiguous 0..n-1.
   bool get isSeatingValid {

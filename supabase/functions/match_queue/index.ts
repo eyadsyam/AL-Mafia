@@ -13,6 +13,7 @@
  * the caller is the JWT's user, never a body field. `quick_match` is unchanged for old builds.
  */
 import { fail, handler, ok } from "../_shared/api.ts";
+import { readClientBuild } from "../_shared/client_build.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -43,8 +44,9 @@ Deno.serve(handler(async (req, userId, db) => {
       const name = String(body.name ?? "").trim();
       if (!name || name.length > 20) return fail("BAD_REQUEST", "valid name required");
       const gender = ["male", "female"].includes(body.gender) ? body.gender : "unspecified";
-      const { data, error } = await db.rpc("queue_join", {
+      const { data, error } = await db.rpc("queue_join_with_build", {
         p_user: userId, p_name: name, p_gender: gender,
+        p_client_build: readClientBuild(body.client_build),
       });
       if (error) return refuse(error);
       return ok(data);
@@ -55,7 +57,9 @@ Deno.serve(handler(async (req, userId, db) => {
       return ok({ left: true });
     }
     case "status": {
-      const { data, error } = await db.rpc("queue_status", { p_user: userId });
+      const { data, error } = await db.rpc("queue_status_with_build", {
+        p_user: userId, p_client_build: readClientBuild(body.client_build),
+      });
       if (error) return refuse(error);
       return ok(data);
     }

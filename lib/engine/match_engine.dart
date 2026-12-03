@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'four_player_deck.dart';
+
 import 'clock.dart';
 import 'information/confrontation_generator.dart';
 import 'bullets.dart';
@@ -71,7 +73,7 @@ class MatchEngine {
   bool get hasMatch => _match != null;
 
   /// Start a new match.
-  /// Validates player count (5–30), role counts (sum == players, mafia >= 1, mafia < players/2),
+  /// Validates the roster and role counts, including the fixed online deck at four,
   /// assigns roles, and transitions to distributing phase.
   Match start({
     required List<String> names,
@@ -83,7 +85,12 @@ class MatchEngine {
     DateTime? now,
   }) {
     // Validate player count
-    if (names.length < 5 || names.length > 30) {
+    final isFourPlayer = names.length == 4;
+    if (isFourPlayer && settings.fourPlayerOnline) {
+      if (!isFourPlayerDeck(roleCounts)) {
+        throw ArgumentError('Four-player online requires the fixed deck');
+      }
+    } else if (names.length < 5 || names.length > 30) {
       throw ArgumentError('Player count must be 5-30, got ${names.length}');
     }
 
@@ -140,22 +147,22 @@ class MatchEngine {
     final finalSeed = seed;
 
     // Build role list
-    final roleList = <Role>[];
-    for (final entry in roleCounts.entries) {
-      for (int i = 0; i < entry.value; i++) {
-        roleList.add(entry.key);
+    final roleList = isFourPlayer ? dealFourPlayerDeck(finalSeed) : <Role>[];
+    if (!isFourPlayer) {
+      for (final entry in roleCounts.entries) {
+        for (int i = 0; i < entry.value; i++) {
+          roleList.add(entry.key);
+        }
       }
-    }
 
-    // Shuffle roles deterministically, on the stream reserved for the deal.
-    // Sharing one stream between the deal and the night tie-break would
-    // correlate them; see `seed.dart`.
-    final rng = Random(deriveSeed(finalSeed, SeedSalt.roleShuffle, 0));
-    for (int i = roleList.length - 1; i > 0; i--) {
-      final j = rng.nextInt(i + 1);
-      final temp = roleList[i];
-      roleList[i] = roleList[j];
-      roleList[j] = temp;
+      // Shuffle deterministically on the stream reserved for the deal.
+      final rng = Random(deriveSeed(finalSeed, SeedSalt.roleShuffle, 0));
+      for (int i = roleList.length - 1; i > 0; i--) {
+        final j = rng.nextInt(i + 1);
+        final temp = roleList[i];
+        roleList[i] = roleList[j];
+        roleList[j] = temp;
+      }
     }
 
     // Create players with assigned roles

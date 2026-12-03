@@ -2,6 +2,7 @@ import 'account_auth.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../engine/models/enums.dart' show Alignment;
@@ -55,6 +56,17 @@ class SupabaseBackend implements OnlineBackend {
 
   SupabaseBackend(this.client);
 
+  static Future<int?>? _clientBuild;
+
+  static Future<int?> _readClientBuild() async {
+    try {
+      return int.tryParse((await PackageInfo.fromPlatform()).buildNumber);
+    } catch (_) {
+      // The server treats a missing build as legacy.
+      return null;
+    }
+  }
+
   /// Boots Supabase and returns a backend over the shared client.
   ///
   /// Anonymous auth and no PII (doc 10 §10): the only thing a player gives the
@@ -98,6 +110,15 @@ class SupabaseBackend implements OnlineBackend {
     String function,
     Map<String, dynamic> body,
   ) async {
+    if (const {
+      'join_room',
+      'heartbeat',
+      'match_queue',
+      'start_match',
+    }.contains(function)) {
+      final build = await (_clientBuild ??= _readClientBuild());
+      if (build != null) body = {...body, 'client_build': build};
+    }
     final response = await _guarded(
       () => client.functions
           .invoke(function, body: body)

@@ -8,12 +8,13 @@
  * the deal here is that no client ever holds the table.
  */
 import { fail, handler, ok } from "../_shared/api.ts";
+import { FOUR_PLAYER_MIN_BUILD, readClientBuild } from "../_shared/client_build.ts";
 import { flagsFollowDeal, roomConfiguration } from "../_shared/room_configuration.ts";
 import { deadlineFor } from "../_shared/phases.ts";
 import { ensureRoleAccess, ensureScenarioAccess } from "../_shared/purchase_access.ts";
 import { storedDeal } from "../_shared/rules_choice.ts";
 
-/** Mirrors the Fisher–Yates in `MatchEngine.start`, seeded the same way. */
+/** The four-player Dart deal uses this same xorshift32 and card order. */
 function shuffle<T>(items: T[], seed: number): T[] {
   const out = [...items];
   let state = seed >>> 0;
@@ -30,7 +31,8 @@ function shuffle<T>(items: T[], seed: number): T[] {
 }
 
 Deno.serve(handler(async (req, userId, db) => {
-  const { roomId, roles, settings } = await req.json();
+  const { roomId, roles, settings, client_build } = await req.json();
+  const supportsFour = (readClientBuild(client_build) ?? 0) >= FOUR_PLAYER_MIN_BUILD;
   if (!roomId || (!roles && (typeof roomId !== "string" ||
     !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(roomId)))) {
     return fail("BAD_REQUEST", "roomId and roles required");
@@ -43,7 +45,9 @@ Deno.serve(handler(async (req, userId, db) => {
     .maybeSingle();
   if (roomError) throw roomError;
   const usesRules = room?.settings?.preset !== undefined;
-  if (!usesRules && !roles) return fail("BAD_REQUEST", "roomId and roles required");
+  if (!usesRules && !roles && (!supportsFour || !room)) {
+    return fail("BAD_REQUEST", "roomId and roles required");
+  }
   if (!room) return fail("ROOM_NOT_FOUND", "no such room", 404);
   if (room.host_id !== userId) return fail("NOT_HOST", "only the host may start");
   if (room.status !== "lobby") return fail("PHASE_CLOSED", "already started");
@@ -59,10 +63,20 @@ Deno.serve(handler(async (req, userId, db) => {
 
   // S1/S2/S4/S5, server-side. The client shows a friendlier version of each of
   // these at setup; this is the one that decides.
-  if (roster.length < 5) return fail("BAD_REQUEST", "at least five players");
+  const fourPlayer = roster.length === 4 && supportsFour;
+  if (fourPlayer) {
+    const { data: minimum, error } = await db.rpc("room_min_players", { p_room: roomId });
+    if (error) throw error;
+    if (minimum !== 4) return fail("BAD_REQUEST", "at least five players");
+  } else {
+    if (!usesRules && !roles) return fail("BAD_REQUEST", "roomId and roles required");
+    if (roster.length < 5) return fail("BAD_REQUEST", "at least five players");
+  }
   if (usesRules && roster.length > 15) return fail("BAD_REQUEST", "at most fifteen players");
   let counts = roles as Record<string, number>;
-  if (usesRules) {
+  if (fourPlayer) {
+    counts = { mafia: 1, doctor: 1, citizen: 2 };
+  } else if (usesRules) {
     try { counts = storedDeal(room.settings, roster.length); }
     catch { return fail("BAD_REQUEST", "invalid role counts"); }
   }
@@ -132,8 +146,8 @@ Deno.serve(handler(async (req, userId, db) => {
       p_host_id: userId,
       p_roles: dealt,
       p_settings: effectiveSettings,
-      p_expected_settings: usesRules ? room.settings : null,
-      p_expected_roster: usesRules ? roster.map((player) => player.user_id) : null,
+      p_expected_settings: usesRules || fourPlayer ? room.settings : null,
+      p_expected_roster: usesRules || fourPlayer ? roster.map((player) => player.user_id) : null,
       // The deal runs on a clock like every other phase (doc 10 s8.2). Without
       // one it was the single phase a room could be stranded in for good.
       p_phase_ends_at: deadlineFor("reveal", effectiveSettings ?? {}),

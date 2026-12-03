@@ -70,6 +70,7 @@ dependencies:
   image: ^4.8.0
   play_install_referrer: ^0.5.0
   in_app_review: ^2.0.12
+  package_info_plus: ^10.2.2
   firebase_core: ^4.15.0
   firebase_crashlytics: ^5.4.0
   firebase_messaging: ^16.7.0

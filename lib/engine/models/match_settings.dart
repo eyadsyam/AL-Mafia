@@ -206,7 +206,11 @@ class MatchSettings {
   /// never read this value.
   final bool tabletopPresentation;
 
+  /// Allows the online session's fixed four-player deck.
+  final bool fourPlayerOnline;
+
   const MatchSettings({
+    this.fourPlayerOnline = false,
     this.speechSeconds = 60,
     this.discussionMode = DiscussionMode.structured,
     this.dayTieRule = DayTieRule.noElimination,
@@ -241,7 +245,8 @@ class MatchSettings {
 
   /// Default settings constructor.
   const MatchSettings.defaults()
-    : speechSeconds = 60,
+    : fourPlayerOnline = false,
+      speechSeconds = 60,
       discussionMode = DiscussionMode.structured,
       dayTieRule = DayTieRule.noElimination,
       narrationEnabled = true,
@@ -273,6 +278,7 @@ class MatchSettings {
       tabletopPresentation = true;
 
   Map<String, dynamic> toJson() => {
+    if (fourPlayerOnline) 'fourPlayerOnline': true,
     'speechSeconds': speechSeconds,
     'discussionMode': discussionMode.name,
     'dayTieRule': dayTieRule.name,
@@ -306,6 +312,7 @@ class MatchSettings {
   };
 
   factory MatchSettings.fromJson(Map<String, dynamic> json) => MatchSettings(
+    fourPlayerOnline: json['fourPlayerOnline'] == true,
     speechSeconds: json['speechSeconds'] as int,
     discussionMode: _enumByName(
       DiscussionMode.values,
@@ -404,6 +411,7 @@ class MatchSettings {
 
   /// Create a copy with optional field overrides.
   MatchSettings copyWith({
+    bool? fourPlayerOnline,
     int? speechSeconds,
     DiscussionMode? discussionMode,
     DayTieRule? dayTieRule,
@@ -435,6 +443,7 @@ class MatchSettings {
     bool? midDiscussionConfrontation,
     bool? tabletopPresentation,
   }) => MatchSettings(
+    fourPlayerOnline: fourPlayerOnline ?? this.fourPlayerOnline,
     speechSeconds: speechSeconds ?? this.speechSeconds,
     discussionMode: discussionMode ?? this.discussionMode,
     dayTieRule: dayTieRule ?? this.dayTieRule,
@@ -475,6 +484,7 @@ class MatchSettings {
       identical(this, other) ||
       other is MatchSettings &&
           runtimeType == other.runtimeType &&
+          fourPlayerOnline == other.fourPlayerOnline &&
           speechSeconds == other.speechSeconds &&
           discussionMode == other.discussionMode &&
           dayTieRule == other.dayTieRule &&
@@ -508,6 +518,7 @@ class MatchSettings {
 
   @override
   int get hashCode => Object.hashAll([
+    fourPlayerOnline,
     speechSeconds,
     discussionMode,
     dayTieRule,

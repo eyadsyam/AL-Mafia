@@ -38,6 +38,7 @@ function deal(r, n) {
     abstainAllowed: r.chance(0.3), confrontationEnabled: r.chance(0.5), whisperEnabled: r.chance(0.5),
     traceEnabled: r.chance(0.7), bulletsEnabled: r.chance(0.8), discussionMode: r.pick(['free', 'structured']),
     openVoting: r.chance(0.3) };
+  if (n === 4) return { roles: { mafia: 1, doctor: 1, citizen: 2 }, settings };
   let mafia = mafiaTotal;
   if (mafiaTotal >= 2 && r.chance(0.5)) { roles.silencer = 1; mafia--; settings.silencerEnabled = true; }
   roles.mafia = mafia;
@@ -71,7 +72,8 @@ function leaks(publicData, roster, revealedElders) {
 
 async function playOne(h, seed, { clockOnly = false } = {}) {
   const r = rng(seed);
-  const n = 5 + r.int(8);                         // 5..12 seats
+  const otherSize = 5 + r.int(8);                 // preserve the larger-table seeds
+  const n = seed % 3 === 0 ? 4 : otherSize;
   const { roles, settings } = deal(r, n);
   const tag = `${clockOnly ? 'clock' : 'm'}${seed}_`;
   const ids = [];
@@ -91,14 +93,23 @@ async function playOne(h, seed, { clockOnly = false } = {}) {
   const created = await call('create_room', 0, { name: 'Host', settings: { maxPlayers: 15, ...settings } });
   if (created.status !== 200) fail(`create_room ${JSON.stringify(created.json)}`);
   const { roomId, code } = created.json;
+  const client = n === 4 ? { client_build: 24 } : {};
+  if (n === 4) {
+    const beat = await call('heartbeat', 0, { roomId, ...client });
+    if (beat.status !== 200) fail(`heartbeat ${JSON.stringify(beat.json)}`);
+  }
   for (let i = 1; i < n; i++) {
-    const j = await call('join_room', i, { code, name: `P${i}` });
+    const j = await call('join_room', i, { code, name: `P${i}`, ...client });
     if (j.status !== 200) fail(`join_room ${JSON.stringify(j.json)}`);
   }
-  const started = await call('start_match', 0, { roomId, roles });
+  const started = await call('start_match', 0, { roomId, roles, ...client });
   if (started.status !== 200) fail(`start_match ${JSON.stringify(started.json)}`);
 
   const roster = async () => (await h.sql('select seat,role,alive,user_id from room_players where room_id=$1 order by seat', [roomId])).rows;
+  if (n === 4) {
+    assert.deepEqual((await roster()).map((p) => p.role).sort(), ['citizen', 'citizen', 'doctor', 'mafia']);
+    saw(clockOnly ? 'four seats:clock only' : 'four seats:interactive');
+  }
   const state = async () => (await h.sql('select phase,phase_number,public_data from room_state where room_id=$1', [roomId])).rows[0];
   const expire = () => h.sql("update room_state set phase_ends_at=now()-interval '1 second' where room_id=$1", [roomId]);
   const fresh = () => h.sql("update room_players set last_seen=now(),connected=true,status='connected' where room_id=$1 and status<>'left'", [roomId]);
@@ -299,7 +310,7 @@ async function playOne(h, seed, { clockOnly = false } = {}) {
 test(`${MATCHES} random online matches keep every invariant and finish`, { timeout: 60 * 60 * 1000 }, async () => {
   const h = await harness();
   try {
-    await h.sql('update operations_control set new_rooms_enabled=true where singleton=true');
+    await h.sql('update operations_control set new_rooms_enabled=true,four_player_enabled=true where singleton=true');
     const outcomes = { town: 0, mafia: 0, closed: 0 };
     const start = Number(process.env.FUZZ_FROM ?? 0);
     for (let seed = start; seed < start + MATCHES; seed++) {
@@ -311,7 +322,7 @@ test(`${MATCHES} random online matches keep every invariant and finish`, { timeo
     }
     console.log(`online fuzz: ${MATCHES} matches, outcomes ${JSON.stringify(outcomes)}`);
     console.log(`reached: ${JSON.stringify(Object.fromEntries([...seen].sort()))}`);
-    for (const k of ['phase:opening', 'phase:verdict', 'elder revealed', 'revote', 'role:sniper', 'role:silencer', 'chaos:guest struck', 'chaos:host left', 'chaos:double resolve', 'chaos:clock only', 'whisper sent', 'phase:confront', 'silenced']) {
+    for (const k of ['four seats:interactive', 'four seats:clock only', 'phase:opening', 'phase:verdict', 'elder revealed', 'revote', 'role:sniper', 'role:silencer', 'chaos:guest struck', 'chaos:host left', 'chaos:double resolve', 'chaos:clock only', 'whisper sent', 'phase:confront', 'silenced']) {
       if (MATCHES >= 50) assert.ok(seen.get(k) > 0, `the run never reached ${k}`);
     }
     assert.ok(outcomes.town > 0 && outcomes.mafia > 0, `one side never wins: ${JSON.stringify(outcomes)}`);

@@ -1,0 +1,10 @@
+{
+  "seed": 1,
+  "deal": ["mafia", "citizen", "citizen", "doctor"],
+  "winByLivingSeatMask": [
+    "town", "mafia", "town", "mafia",
+    "town", "mafia", "town", null,
+    "town", "mafia", "town", null,
+    "town", null, "town", null
+  ]
+}
