@@ -1,0 +1,37 @@
+# Big update (2026-12): shared rules for every phase (read first)
+
+Project: Flutter app «سيد المافيا: Mafia Master», an Egyptian Arabic party game with offline pass-and-play and online rooms on Supabase.
+The plan is `docs/plans/BIG-UPDATE-2026-12-PLAN.md`. Its §0 lists the owner's decisions; do not reopen them. Your phase section is your brief. Do exactly what it says. If something in it is impossible or unclear, stop and report. Do not choose a different design.
+
+## Read before coding
+- `CLAUDE.md` (non-negotiables).
+- `docs/specs/05-zero-leakage-spec.md`, the parts your phase touches.
+- `docs/specs/16-new-roles.md` for any role work.
+- Grep before you read, and read ranges, not whole files.
+
+## Non-negotiables (breaking one fails the review)
+1. **Doc 05, zero leakage.** Nothing on any screen may differ by a player's role: same text length, timing, geometry and sounds. If a change could let a player infer another's role, stop and report.
+2. **`lib/engine/**` is pure Dart.** No Flutter imports, no `DateTime.now()`, no unseeded `Random()`.
+3. **One engine, two transports.** No `OnlineGameEngine`. No `if (isOnline)` in widgets, except voice controls and the connection banner. Online-only rules arrive as data (rules flags), not as widget checks.
+4. **No hardcoded colours, sizes or durations.** Use `lib/ui/theme/design_tokens.dart`, and add tokens there when needed.
+5. **No literal user-visible strings** in `lib/ui`. Add keys to both `lib/app/l10n/app_ar.arb` and `lib/app/l10n/app_en.arb`, then run `flutter gen-l10n`. Arabic is Egyptian, short and plain. No tips or advice lines. Western digits.
+6. **Arabic text:** line-height 1.6, letter-spacing 0, text scale locked at 1.0.
+7. **The server and the Dart engine agree.** Any rule implemented on both sides gets a shared-fixture parity test.
+8. **1.7.0 (build 23) players are live.** A server change must not break them. If it would, put it behind a flag in `economy_config` / `operations_control`, off by default, and say so.
+9. **Nothing overlaps.** Check at 360×640, 390×844, 640×360, 1280×800 and 800×1280 with 20-character Arabic names.
+10. **Off limits:** rewards amounts (unless the phase says so), ads (do not reduce them), the app name. No secrets in code or output.
+
+## Gates (run them, read the output, report honestly)
+- `flutter analyze lib test 2>&1 | tail -30` must show no issues.
+- Run the tests you add or touch: `flutter test --no-pub <paths> 2>&1 | tail -40`.
+- SQL contracts run locally: `node tool/test_sql_without_docker.mjs <file.sql>`.
+- Edge suites: `node --test supabase/tests/<file>.test.mjs`.
+- The machine is low on RAM. Never run the whole Flutter suite above `--concurrency=2`.
+
+## Boundaries
+- No `flutter build`. No deploys. No hosted Supabase changes: migrations and functions are files only, and Claude applies them live. No Play, AdMob or browser actions.
+- Commit your work in this worktree when the gates pass. The message ends with `Co-Authored-By: Codex <noreply@openai.com>`. Do not push.
+- **Final report** (English):
+  - files changed, and what each does;
+  - the gates you ran, with the real tail of their output;
+  - anything left open, and any Doc 05 doubt.

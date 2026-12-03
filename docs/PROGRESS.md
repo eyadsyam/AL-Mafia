@@ -4169,3 +4169,10 @@ Files:      supabase/migrations/20261203000100_online_keeps_going.sql, 202612030
 Verified:   PGlite: online_keeps_going and every updated SQL contract PASS; live: both migrations applied and recorded, online_keeps_going / live_lobby_heir / closed_room_actions / lobby_departures PASS inside a rollback, age-presence and match-queue-tick crons succeed; online fuzz with host leaving PASS; flutter analyze lib test: no issues; full flutter test 4861 pass / 8 fail (a services.dart import in a UI file; voice hang-up awaited on leave), both fixed and the online, platform, transport and friends suites re-run green (803)
 Gate:       PASS
 Open:       app half and wakelock_plus need a device build (owner's go); phases A–G in the plan (server room clock, 4-player tables, friends first, honest waiting, tablet/landscape for Android 16, new offline roles, metrics watch)
+
+## PHASE big-update plan (2026-12-03) — done
+Built:      Owner grilling (10 rounds) turned into docs/plans/BIG-UPDATE-2026-12-PLAN.md: friends-first online, links into the lobby (Play referrer / web), 4-player online, server room clock, one rules system (3 ways + «براحتك», offline 30), «السهرة» daily 20–24 with a mode of the night, new roles (المهرج, العرّاب store; الحارس, التُّربي free), all roles 3,000 with refunds, league / end card / one-tap rematch, tablets. Phases P1–P10 with gates; Codex executes, Claude reviews and does live changes
+Files:      docs/plans/BIG-UPDATE-2026-12-PLAN.md, docs/plans/briefs/bigupdate_{common,p1_room_clock}_2026_12_03.md, docs/plans/ONLINE-REWORK-PLAN.md
+Verified:   plan facts checked against the code (presets, room allow-list, cron→edge pattern, phase_ends_at)
+Gate:       PASS (owner confirmed the decision summary)
+Open:       P1 handed to Codex; mockups M1 next (Claude)

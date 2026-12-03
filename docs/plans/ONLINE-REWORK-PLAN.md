@@ -71,6 +71,8 @@ Root causes, in order of weight:
 
 ## 3. Next phases
 
+> Superseded 2026-12-03 by `docs/plans/BIG-UPDATE-2026-12-PLAN.md` (the owner's grilling decisions). Kept for history.
+
 Each phase ends with its own tests and, where the server changes, a live
 rollback run. App changes ride with the next planned update (no extra version).
 
