@@ -114,6 +114,8 @@ void main() {
         // The daily sweep of order screenshots, called by pg_cron.
         'proof_sweep':
             'sameSecret(req.headers.get("x-sync-secret") ?? "", secret)',
+        'room_clock':
+            'sameSecret(req.headers.get("x-sync-secret") ?? "", secret)',
       };
       final bare = <String>[];
       for (final dir in edgeFunctions()) {
@@ -130,15 +132,16 @@ void main() {
     });
 
     test('every function that names a room checks the caller is in it', () {
-      // The two exceptions are the two that cannot check: `create_room` has no
-      // room yet, and `join_room` is how you stop being a stranger. Everything
-      // else either loads the caller's membership or compares them to the host.
-      const beforeMembership = {'create_room', 'join_room'};
+      const membershipExceptions = {
+        'create_room', // The room does not exist yet.
+        'join_room', // The caller is requesting membership.
+        'room_clock', // The authenticated scheduler acts without a player seat.
+      };
 
       final unguarded = <String>[];
       for (final dir in edgeFunctions()) {
         final name = nameOf(dir);
-        if (beforeMembership.contains(name)) continue;
+        if (membershipExceptions.contains(name)) continue;
         final source = File('${dir.path}/index.ts').readAsStringSync();
         // A function that never names a room has no membership to check. It is
         // still behind `handler`, which is the test above, so it is still
@@ -433,6 +436,10 @@ void main() {
     String fn(String name) =>
         File('supabase/functions/$name/index.ts').readAsStringSync();
 
+    final sharedDir = Directory('supabase/functions/_shared');
+    String shared(String name) =>
+        File('${sharedDir.path}/$name.ts').readAsStringSync();
+
     test('no phase mover writes room_state directly', () {
       // The phase, the day, the deadline and the payload land in one
       // statement under the room lock (`commit_phase_open`,
@@ -440,38 +447,52 @@ void main() {
       // handler that updated `room_state` by hand again would be a handler
       // that could move a room two drivers had already moved, or reset a
       // clock that had already run.
-      for (final name in [
-        'open_phase',
-        'advance_phase',
-        'generate_confrontation',
-        'submit_accusation',
-        'resolve_night',
-        'resolve_vote',
-      ]) {
-        final source = fn(name);
+      const phaseMovers = {
+        'open_phase': 'phase_open',
+        'advance_phase': 'phase_expiry',
+        'generate_confrontation': 'phase_confrontation',
+        'submit_accusation': null,
+        'resolve_night': 'phase_night',
+        'resolve_vote': 'phase_vote',
+      };
+      final roomStateUpdate = RegExp(r'from\("room_state"\)\s*\.update\(');
+      for (final MapEntry(key: name, value: module) in phaseMovers.entries) {
+        final wrapper = fn(name);
         expect(
-          RegExp(r'from\("room_state"\)\s*\.update\(').hasMatch(source),
+          roomStateUpdate.hasMatch(wrapper),
           isFalse,
           reason: '$name updates room_state outside a transaction',
         );
+        if (module != null) {
+          expect(wrapper, contains('"../_shared/$module.ts"'));
+        }
         expect(
-          source.contains('.rpc("commit_'),
+          (module == null ? wrapper : shared(module)).contains('.rpc("commit_'),
           isTrue,
           reason: '$name does not commit through an RPC',
+        );
+      }
+      for (final file in sharedDir.listSync().whereType<File>()) {
+        final name = nameOf(file);
+        if (!name.startsWith('phase_') || !name.endsWith('.ts')) continue;
+        expect(
+          roomStateUpdate.hasMatch(file.readAsStringSync()),
+          isFalse,
+          reason: '_shared/$name updates room_state outside a transaction',
         );
       }
     });
 
     test('the resolvers commit only the moves they counted', () {
-      expect(fn('resolve_night'), contains('p_fingerprint: fingerprint'));
-      expect(fn('resolve_vote'), contains('p_fingerprint: fingerprint'));
+      expect(shared('phase_night'), contains('p_fingerprint: fingerprint'));
+      expect(shared('phase_vote'), contains('p_fingerprint: fingerprint'));
       final sql = allMigrations();
       expect(sql, contains('public.night_fingerprint(p_room,p_number)'));
       expect(sql, contains('public.vote_fingerprint(p_room,p_number,p_round)'));
     });
 
     test('an expiry default never overwrites a move the player made', () {
-      final source = fn('advance_phase');
+      final source = '${fn('advance_phase')}\n${shared('phase_expiry')}';
       final defaults = RegExp(r'\.upsert\(').allMatches(source).length;
       final guarded = RegExp(
         r'ignoreDuplicates:\s*true',
