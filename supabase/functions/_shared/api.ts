@@ -149,11 +149,11 @@ export function fail(code: ErrorCode, message: string, status = 400): Response {
  * The service-role client. Bypasses RLS, which is exactly why every function
  * that uses it re-checks membership, liveness, phase and role by hand.
  */
-export function serviceClient(): SupabaseClient {
+export function serviceClient(headers?: Record<string, string>): SupabaseClient {
   return createClient(
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-    { auth: { persistSession: false } },
+    { auth: { persistSession: false }, global: { headers } },
   );
 }
 

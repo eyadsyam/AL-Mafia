@@ -69,11 +69,11 @@ function leaks(publicData, roster, revealedElders) {
   return found;
 }
 
-async function playOne(h, seed) {
+async function playOne(h, seed, { clockOnly = false } = {}) {
   const r = rng(seed);
   const n = 5 + r.int(8);                         // 5..12 seats
   const { roles, settings } = deal(r, n);
-  const tag = `m${seed}_`;
+  const tag = `${clockOnly ? 'clock' : 'm'}${seed}_`;
   const ids = [];
   for (let i = 0; i < n; i++) ids.push(await h.user(`${tag}${i}`));
   const who = (seat) => `${tag}${seat}`;
@@ -114,7 +114,7 @@ async function playOne(h, seed) {
   const doubleTap = r.chance(0.5);
   let hostSeat = 0;
   for (let step = 0; step < STEP_GUARD; step++) {
-    await fresh();
+    if (!clockOnly) await fresh();
     const s = await state();
     const players = await roster();
     const living = players.filter((p) => p.alive);
@@ -137,6 +137,7 @@ async function playOne(h, seed) {
     }
     if (s.phase === 'result') {
       if (!outcome) fail('result with no outcome');
+      if (clockOnly) saw('chaos:clock only');
       for (const k of Object.keys(roles)) saw(`role:${k}`);
       return { seed, n, steps: step, outcome, trail };
     }
@@ -145,6 +146,15 @@ async function playOne(h, seed) {
     if (revealed.size) saw('elder revealed');
     if (s.public_data?.revote) saw('revote');
     if (s.public_data?.silencedSeat != null || s.public_data?.morning?.silencedSeat != null) saw('silenced');
+
+    if (clockOnly) {
+      await h.sql("update room_state set phase_ends_at=now()-interval '7 seconds' where room_id=$1 and phase_ends_at is not null", [roomId]);
+      const tick = await h.call('room_clock', null, {}, { 'x-sync-secret': 'local' });
+      if (tick.status !== 200 || tick.json.advanced !== 1) {
+        fail(`clock stuck in ${s.phase}#${s.phase_number}: ${JSON.stringify(tick.json)}`);
+      }
+      continue;
+    }
 
     if (step === hostLeavesAt && hostSeat === 0 && s.phase !== 'result' && !outcome) {
       const old = players.find((p) => p.seat === 0);
@@ -296,9 +306,12 @@ test(`${MATCHES} random online matches keep every invariant and finish`, { timeo
       const result = await playOne(h, seed);
       outcomes[result.outcome] = (outcomes[result.outcome] ?? 0) + 1;
     }
+    for (let seed = start; seed < start + MATCHES; seed += 10) {
+      await playOne(h, seed, { clockOnly: true });
+    }
     console.log(`online fuzz: ${MATCHES} matches, outcomes ${JSON.stringify(outcomes)}`);
     console.log(`reached: ${JSON.stringify(Object.fromEntries([...seen].sort()))}`);
-    for (const k of ['phase:opening', 'phase:verdict', 'elder revealed', 'revote', 'role:sniper', 'role:silencer', 'chaos:guest struck', 'chaos:host left', 'chaos:double resolve', 'whisper sent', 'phase:confront', 'silenced']) {
+    for (const k of ['phase:opening', 'phase:verdict', 'elder revealed', 'revote', 'role:sniper', 'role:silencer', 'chaos:guest struck', 'chaos:host left', 'chaos:double resolve', 'chaos:clock only', 'whisper sent', 'phase:confront', 'silenced']) {
       if (MATCHES >= 50) assert.ok(seen.get(k) > 0, `the run never reached ${k}`);
     }
     assert.ok(outcomes.town > 0 && outcomes.mafia > 0, `one side never wins: ${JSON.stringify(outcomes)}`);

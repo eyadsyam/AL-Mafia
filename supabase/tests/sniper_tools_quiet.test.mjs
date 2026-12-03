@@ -119,7 +119,7 @@ test('N53/N54: online Citizen has no default row; Elder gets a skip row', () => 
   const roster = [player(0, 'citizen'), player(1, 'elder'), player(2, 'mafia')];
   assert.equal(nightDefaultFor(roster[0], roster, new Set()), 'skip');
   assert.equal(nightDefaultFor(roster[1], roster, new Set()), 'skip');
-  const source = readFileSync(new URL('../functions/advance_phase/index.ts', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../functions/_shared/phase_expiry.ts', import.meta.url), 'utf8');
   assert.match(source, /if \(player\.role === "citizen"\) continue;/);
   assert.doesNotMatch(source, /if \(player\.role === "elder"\) continue;/);
 });

@@ -22,11 +22,11 @@ assert.equal(discussionComplete(players.filter(p=>p.alive), {number:0,seats:[0,1
 assert.equal(firstDayPhase({}), 'discuss');
 assert.equal(firstDayPhase({openingRoundEnabled:false}), 'discuss');
 assert.equal(firstDayPhase({openingRoundEnabled:true}), 'opening');
-const source = (name) => readFileSync(new URL(`../functions/${name}/index.ts`, import.meta.url), 'utf8');
-assert.match(source('resolve_night'), /!nightComplete\(roster, actions \?\? \[\]\)/);
-assert.match(source('resolve_vote'), /!voteComplete\(roster, cast \?\? \[\], silencedSeat\)/);
-assert.match(source('open_phase'), /!discussionComplete\(players\.data \?\? \[\], ready, me\.phaseNumber\)/);
-assert.match(source('open_phase'), /firstDayPhase\(me\.settings\)/);
-assert.match(source('advance_phase'), /firstDayPhase\(me\.settings\)/);
-assert.match(source('ready_to_vote'), /p_require_all_seen: true/);
+const source = (path) => readFileSync(new URL(`../functions/${path}.ts`, import.meta.url), 'utf8');
+assert.match(source('_shared/phase_night'), /!nightComplete\(roster, actions \?\? \[\]\)/);
+assert.match(source('_shared/phase_vote'), /!voteComplete\(roster, cast \?\? \[\], silencedSeat\)/);
+assert.match(source('_shared/phase_open'), /!discussionComplete\(players\.data \?\? \[\], ready, me\.phaseNumber\)/);
+assert.match(source('_shared/phase_open'), /firstDayPhase\(me\.settings\)/);
+assert.match(source('_shared/phase_expiry'), /firstDayPhase\(me\.settings\)/);
+assert.match(source('ready_to_vote/index'), /p_require_all_seen: true/);
 console.log('16 phase guard checks passed');

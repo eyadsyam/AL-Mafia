@@ -129,28 +129,34 @@ export async function harness() {
   try { await boot(db); } catch(e) { await db.close(); throw e; }
   const aliases=new Map();
   const uid=(id)=>aliases.get(id)??id;
-  async function rpc(name,args={}) {
+  async function rpc(name,args={},headers) {
     try {
       identifier(name);
       const entries=Object.entries(args);
       const signature=entries.map(([k],i)=>`${identifier(k)} := $${i+1}`).join(',');
       const params=entries.map(([,v])=>value(v));
       const meta=(await db.query(`select p.proretset, t.typtype from pg_proc p join pg_namespace n on n.oid=p.pronamespace join pg_type t on t.oid=p.prorettype where n.nspname='public' and p.proname=$1 and p.pronargs >= $2 order by p.pronargs limit 1`,[name,entries.length])).rows[0];
-      const result=await db.query(meta?.proretset ? `select * from public.${identifier(name)}(${signature})` : `select public.${identifier(name)}(${signature}) as data`,params);
+      const sql=meta?.proretset ? `select * from public.${identifier(name)}(${signature})` : `select public.${identifier(name)}(${signature}) as data`;
+      // PostgREST gives each RPC its own transaction-local request context.
+      const result=headers?.['x-room-clock'] ? await db.transaction(async (tx)=>{
+        await tx.query("select set_config('request.jwt.claims', $1, true), set_config('request.headers', $2, true)",
+          [JSON.stringify({role:'service_role'}), JSON.stringify(headers)]);
+        return tx.query(sql,params);
+      }) : await db.query(sql,params);
       return {data:meta?.proretset?result.rows:result.rows[0]?.data??null,error:null};
     } catch(e) { if(process.env.EDGE_HARNESS_DEBUG) console.error('RPC',name,e); return {data:null,error:postgrestError(e)}; }
   }
-  globalThis.__edgeHarnessClient=(token)=>({
+  globalThis.__edgeHarnessClient=(token,headers)=>({
     auth:{getUser:async()=>{
       if(!token) return {data:{user:null},error:{message:'missing bearer'}};
       const row=(await db.query('select id from auth.users where id=$1',[token])).rows[0];
       return {data:{user:row??null},error:row?null:{message:'unknown user'}};
-    }}, from:(table)=>new Query(db,table), rpc,
+    }}, from:(table)=>new Query(db,table), rpc:(name,args)=>rpc(name,args,headers),
   });
   return {
     sql:(text,params=[])=>db.query(text,params),
     user:async(id)=>{const actual=/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(id)?id:crypto.randomUUID(); aliases.set(id,actual); await db.query('insert into auth.users(id) values($1) on conflict do nothing',[actual]); return actual;},
-    call:async(name,user,body={})=>{
+    call:async(name,user,body={},headers={})=>{
       if(!handlers.has(name)) {
         globalThis.__edgeImportName=name;
         try { await import(pathToFileURL(resolve(root,'supabase/functions',name,'index.ts')).href); }
@@ -164,7 +170,7 @@ export async function harness() {
           (name==='open_phase' && body.phase==='vote'))) {
         await db.query("update room_state set phase_ends_at=now()-interval '1 second' where room_id=$1 and phase_ends_at>now()",[body.roomId]);
       }
-      const response=await handlers.get(name)(new Request(`http://localhost/${name}`,{method:'POST',headers:{'Content-Type':'application/json',...(user?{Authorization:`Bearer ${uid(user)}`}:{})},body:JSON.stringify(body)}));
+      const response=await handlers.get(name)(new Request(`http://localhost/${name}`,{method:'POST',headers:{'Content-Type':'application/json',...(user?{Authorization:`Bearer ${uid(user)}`}:{}),...headers},body:JSON.stringify(body)}));
       return {status:response.status,json:await response.json()};
     },
     close:()=>db.close(),

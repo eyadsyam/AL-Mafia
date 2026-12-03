@@ -4176,3 +4176,17 @@ Files:      docs/plans/BIG-UPDATE-2026-12-PLAN.md, docs/plans/briefs/bigupdate_{
 Verified:   plan facts checked against the code (presets, room allow-list, cron→edge pattern, phase_ends_at)
 Gate:       PASS (owner confirmed the decision summary)
 Open:       P1 handed to Codex; mockups M1 next (Claude)
+
+## PHASE P1 — done
+Built:      The server clock checks the 50 oldest due rooms every five seconds, waits a fixed six seconds past each deadline, and runs the existing phase transitions without a claimant. It opens overdue decided mornings and verdicts in finished rooms, and counts each successful clock advance in the phase's commit transaction.
+Files:      supabase/functions/room_clock/index.ts; supabase/functions/_shared/{api,phase_confrontation,phase_expiry,phase_night,phase_open,phase_snapshot,phase_vote}.ts; supabase/functions/{advance_phase,generate_confrontation,open_phase,resolve_night,resolve_vote}/index.ts; supabase/config.toml; supabase/migrations/20261203000300_room_clock.sql; supabase/tests/{room_clock,online_fuzz}.test.mjs; tool/edge_harness/{index,supabase}.mjs; docs/PROGRESS.md.
+Verified:   P1 edge gate with `FUZZ_MATCHES=60`: 21 passed, 0 failed, and the fuzz reach line included `"chaos:clock only":6`. PGlite: 226 migrations loaded and 3/3 adjacent SQL contracts passed. The cron registration and Vault header passed with stubbed extensions. Deno lint checked 7 files. `dart analyze lib test`: No issues found.
+Gate:       PASS (P1 edge gate)
+Open:       Hosted rollout pending. The existing abandonment job can archive a decided room during reveal before the clock claims it, outside the approved finished-room filter. No Doc 05 concerns from the shared transitions or the scheduler's response. Git staging failed because the parent worktree index is read-only. Deno type checking could not load the Supabase JSR dependency. Flutter's launcher could not write the SDK cache lock.
+
+## PHASE P1 review — done
+Built:      The five-second cron sends HTTP only if the service-only due check finds an eligible room past the six-second grace. The due check and edge batch use one SQL predicate. Existing phase-guard tests now inspect the shared implementations.
+Files:      supabase/migrations/20261203000300_room_clock.sql; supabase/tests/{room_clock_due.sql,phase_guards.test.mjs,sniper_tools_quiet.test.mjs}; docs/PROGRESS.md.
+Verified:   P1 edge gate 21/21, including `"chaos:clock only":6`; SQL contract 1/1; updated guard suites 22/22; `dart analyze lib test` reported no issues. The mocked cron queued zero requests while fresh or within grace and one when overdue. On the indexed fixture, EXPLAIN used the deadline index. All 32 handler comparisons matched the 1.7.0+23 baseline in status, payload and refusal. Full Node directory run 7,268 passed, 4 failed, all reproduced on the baseline.
+Gate:       PASS for P1 and the new SQL contract. Expanded edge gate FAIL on four baseline cases.
+Open:       M3-15 still expects the silent host to retain the room, which predates current handover rules. Node cannot load three Deno suites' JSR imports, and the Deno rerun could not fetch the dependencies. The existing archive race was reproduced locally at 92 seconds of silence and remains outside this change. Hosted rollout pending. No Doc 05 concerns found.
