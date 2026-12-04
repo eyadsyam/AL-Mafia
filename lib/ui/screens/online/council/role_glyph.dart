@@ -25,10 +25,13 @@ import '../../../../engine/models/enums.dart';
 /// from a role to that path happens here, on the far side of the boundary, and
 /// only ever with standings the server has already published.
 String glyphFor(Role role) => switch (role) {
-  Role.mafia => AppIcons.roleMafia,
+  Role.mafia || Role.godfather => AppIcons.roleMafia,
   Role.silencer => AppIcons.roleMafia,
   Role.doctor => AppIcons.roleDoctor,
   Role.detective => AppIcons.roleDetective,
   Role.elder || Role.sniper => AppIcons.roleCitizen,
-  Role.citizen => AppIcons.roleCitizen,
+  Role.citizen ||
+  Role.jester ||
+  Role.guard ||
+  Role.undertaker => AppIcons.roleCitizen,
 };

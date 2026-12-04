@@ -24,7 +24,10 @@ NightActionKind _kindFor(Role role) => switch (role) {
   Role.mafia => NightActionKind.mafiaVote,
   Role.doctor => NightActionKind.protect,
   Role.detective => NightActionKind.investigate,
-  Role.citizen => NightActionKind.suspect,
+  Role.citizen || Role.jester => NightActionKind.suspect,
+  Role.godfather => NightActionKind.mafiaVote,
+  Role.guard => NightActionKind.guard,
+  Role.undertaker => NightActionKind.undertake,
   Role.silencer ||
   Role.elder ||
   Role.sniper => throw StateError('new roles are off in this test'),

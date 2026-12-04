@@ -50,7 +50,9 @@ abstract final class Bullets {
   /// already spent.
   static bool isSpentFor(Match match, int seat) {
     final role = match.players[seat].role;
-    if (role == Role.mafia) return isSpentByTeam(match, BulletKind.quietNight);
+    if (role.isPrimaryKiller) {
+      return isSpentByTeam(match, BulletKind.quietNight);
+    }
     return spent(match).any((e) => e.actorSeat == seat);
   }
 

@@ -1,16 +1,12 @@
 import 'models/enums.dart';
 import 'models/match.dart';
 import 'models/player.dart';
+import 'models/timeline_event.dart';
 
 /// Determines whether the match is over, and who won.
 ///
-/// # One rule, evaluated on living players only
-///
-/// ```
-/// mafiaAlive == 0             -> the town wins
-/// mafiaAlive >= nonMafiaAlive -> the mafia wins
-/// otherwise                   -> still playing
-/// ```
+/// Doc 19 checks a Jester verdict first. Without that verdict, the Town wins
+/// when all killers are gone. The Mafia wins at parity with a living killer.
 ///
 /// **Parity, not majority.** At equal numbers the mafia can force or block any
 /// vote, so the match is already decided and playing on only spends the table's
@@ -20,13 +16,6 @@ import 'models/player.dart';
 /// alive; they never change the condition. Nothing in this file may special-case
 /// them, and [outcomeIsRoleBlind] is the test that says so.
 ///
-/// # Pure, and deliberately ignorant
-///
-/// It takes the alive set and nothing else — not the phase, not the night
-/// number, not the action log. That is what makes it exhaustively testable and
-/// impossible to desync from the UI. If a future rule needs history, it belongs
-/// in another function, not in this one.
-///
 /// # One source of truth
 ///
 /// No caller may re-implement the parity check inline. `win_condition_test.dart`
@@ -35,9 +24,23 @@ class WinChecker {
   const WinChecker._();
 
   /// The winner, or null while the match is still live.
-  static Alignment? checkWin(Match match) => outcomeFor(match.players);
+  static Alignment? checkWin(Match match) =>
+      jesterVotedOut(match) ? Alignment.mafia : outcomeFor(match.players);
 
-  /// The winner for an arbitrary roster. The whole rule lives here.
+  static bool jesterVotedOut(Match match) {
+    if (!match.players.any(
+      (p) => p.role == Role.jester && p.status == PlayerStatus.dead,
+    )) {
+      return false;
+    }
+    return match.eventLog.whereType<DayResolved>().any(
+      (vote) =>
+          vote.phaseRef.number == match.dayNumber &&
+          match.players[vote.eliminatedSeat].role == Role.jester,
+    );
+  }
+
+  /// The winner for a roster without a Jester verdict.
   static Alignment? outcomeFor(List<Player> players) {
     final alive = players.where((p) => p.status == PlayerStatus.alive);
     final aliveCount = alive.length;
@@ -60,7 +63,9 @@ class WinChecker {
     // properly at that point; do not let it arrive by accident here.
     if (aliveCount == 0) return Alignment.town;
 
-    if (mafiaCount == 0) return Alignment.town;
+    if (!alive.any((p) => p.role.isPrimaryKiller || p.role == Role.silencer)) {
+      return Alignment.town;
+    }
     if (mafiaCount >= nonMafiaCount) return Alignment.mafia;
     return null;
   }

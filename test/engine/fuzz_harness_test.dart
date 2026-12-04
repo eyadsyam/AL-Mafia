@@ -1,3 +1,6 @@
+import 'package:mafia_master/engine/clock.dart';
+import 'package:mafia_master/engine/models/enums.dart';
+import 'package:mafia_master/engine/resolver.dart';
 import 'package:test/test.dart';
 
 import '../support/fuzz_driver.dart';
@@ -15,6 +18,59 @@ import '../support/fuzz_driver.dart';
 /// tag. A fuzz harness that only runs nightly finds the same bugs a day later.
 void main() {
   group('fuzz harness', () {
+    test('four new role reaches are observed in legal matches', () {
+      final reaches = {
+        'guard intercepted': 0,
+        'undertaker read': 0,
+        'jester voted out': 0,
+        'godfather masked': 0,
+      };
+      void reach(String name) => reaches.update(name, (count) => count + 1);
+
+      for (var seed = 0; seed < 2500; seed++) {
+        final game = runFuzzedMatch(
+          seed,
+          boughtRoles: true,
+          newRoles: true,
+          onState: (state) {
+            if (state.phase == GamePhase.nightResolving &&
+                NightResolver.resolveNight(
+                  match: state,
+                  now: Clocks.epoch,
+                ).guardIntercepted) {
+              reach('guard intercepted');
+            }
+            if (state.outcome?.outcomeReason == 'jester') {
+              reach('jester voted out');
+            }
+          },
+          onNightAnswer: (state, move, answer) {
+            if (move.kind == NightActionKind.undertake) {
+              reach('undertaker read');
+            }
+            if (move.kind == NightActionKind.investigate &&
+                state.players[move.targetSeat].role == Role.godfather &&
+                answer.revealedRole == Role.citizen) {
+              reach('godfather masked');
+            }
+          },
+        );
+        if (!game.ok) {
+          final replay = runFuzzedMatch(
+            seed,
+            boughtRoles: true,
+            newRoles: true,
+            recordTrail: true,
+          );
+          fail(replay.toString());
+        }
+      }
+      // Diagnostic output keeps the reached states visible in the phase gate.
+      // ignore: avoid_print
+      print('New role fuzz reaches across 2500 matches: $reaches');
+      expect(reaches.values, everyElement(greaterThan(0)));
+    });
+
     test('10,000 random matches terminate with no invariant violation', () {
       const runs = 10000;
       final failures = <FuzzOutcome>[];

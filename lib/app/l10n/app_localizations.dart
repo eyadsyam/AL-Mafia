@@ -704,6 +704,30 @@ abstract class AppLocalizations {
   /// **'Sniper'**
   String get roleSniper;
 
+  /// No description provided for @roleJester.
+  ///
+  /// In en, this message translates to:
+  /// **'Jester'**
+  String get roleJester;
+
+  /// No description provided for @roleGodfather.
+  ///
+  /// In en, this message translates to:
+  /// **'Godfather'**
+  String get roleGodfather;
+
+  /// No description provided for @roleGuard.
+  ///
+  /// In en, this message translates to:
+  /// **'Guard'**
+  String get roleGuard;
+
+  /// No description provided for @roleUndertaker.
+  ///
+  /// In en, this message translates to:
+  /// **'Undertaker'**
+  String get roleUndertaker;
+
   /// No description provided for @roleCitizen.
   ///
   /// In en, this message translates to:
@@ -745,6 +769,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You have one shot. A Mafia target dies; a town target takes you down too.'**
   String get roleSniperDescription;
+
+  /// No description provided for @roleJesterDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re with the Mafia and they know who you are. You can\'t kill. If the Town votes you out, the Mafia wins immediately.'**
+  String get roleJesterDescription;
+
+  /// No description provided for @roleGodfatherDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'You lead the Mafia. You kill with them and break ties in their votes. The first time the Detective checks you, you\'ll look like a Citizen.'**
+  String get roleGodfatherDescription;
+
+  /// No description provided for @roleGuardDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Each night you guard a player. If the Mafia tries to kill them, you die in their place.'**
+  String get roleGuardDescription;
+
+  /// No description provided for @roleUndertakerDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Each night you choose a dead player and learn their true role.'**
+  String get roleUndertakerDescription;
 
   /// No description provided for @roleCitizenDescription.
   ///
@@ -871,6 +919,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Who is lying to you tonight?'**
   String get nightPromptSniper;
+
+  /// No description provided for @nightPromptGuard.
+  ///
+  /// In en, this message translates to:
+  /// **'Who will you guard tonight?'**
+  String get nightPromptGuard;
+
+  /// No description provided for @nightPromptUndertaker.
+  ///
+  /// In en, this message translates to:
+  /// **'Whose role will you uncover tonight?'**
+  String get nightPromptUndertaker;
 
   /// No description provided for @nightPromptCitizen.
   ///
@@ -11220,6 +11280,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Coins'**
   String get resultCoins;
+
+  /// No description provided for @resultJesterVotedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'The Jester was voted out, and the Mafia won'**
+  String get resultJesterVotedOut;
 
   /// No description provided for @resultCoinBotWin.
   ///

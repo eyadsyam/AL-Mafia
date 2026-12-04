@@ -319,6 +319,11 @@ void main() {
               kind: NightActionKind.investigate,
               targetSeat: (seat + 1) % 5,
             );
+          case Role.jester:
+          case Role.godfather:
+          case Role.guard:
+          case Role.undertaker:
+            throw StateError('Unexpected role in the legacy fixture');
           case Role.citizen:
             engine.submitNightAction(
               seat: seat,
@@ -376,6 +381,11 @@ void main() {
                 kind: NightActionKind.investigate,
                 targetSeat: (seat + 1) % 5,
               );
+            case Role.jester:
+            case Role.godfather:
+            case Role.guard:
+            case Role.undertaker:
+              throw StateError('Unexpected role in the legacy fixture');
             case Role.citizen:
               engine.submitNightAction(
                 seat: seat,

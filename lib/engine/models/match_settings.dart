@@ -168,6 +168,10 @@ class MatchSettings {
   final bool silencerEnabled;
   final bool elderEnabled;
   final bool sniperEnabled;
+  final bool jesterEnabled;
+  final bool godfatherEnabled;
+  final bool guardEnabled;
+  final bool undertakerEnabled;
 
   /// Doc 13 §3. The clock closes as the table shrinks.
   ///
@@ -234,6 +238,10 @@ class MatchSettings {
     this.silencerEnabled = false,
     this.elderEnabled = false,
     this.sniperEnabled = false,
+    this.jesterEnabled = false,
+    this.godfatherEnabled = false,
+    this.guardEnabled = false,
+    this.undertakerEnabled = false,
     this.pressureCurveEnabled = true,
     this.revealNightVictimRole = false,
     this.interfaceHintsEnabled = true,
@@ -269,6 +277,10 @@ class MatchSettings {
       silencerEnabled = false,
       elderEnabled = false,
       sniperEnabled = false,
+      jesterEnabled = false,
+      godfatherEnabled = false,
+      guardEnabled = false,
+      undertakerEnabled = false,
       pressureCurveEnabled = true,
       revealNightVictimRole = false,
       interfaceHintsEnabled = true,
@@ -299,6 +311,10 @@ class MatchSettings {
     'silencerEnabled': silencerEnabled,
     'elderEnabled': elderEnabled,
     'sniperEnabled': sniperEnabled,
+    if (jesterEnabled) 'jesterEnabled': true,
+    if (godfatherEnabled) 'godfatherEnabled': true,
+    if (guardEnabled) 'guardEnabled': true,
+    if (undertakerEnabled) 'undertakerEnabled': true,
     'discussionSeconds': discussionSeconds,
     'revealNightVictimRole': revealNightVictimRole,
     'bulletsEnabled': bulletsEnabled,
@@ -369,6 +385,10 @@ class MatchSettings {
     silencerEnabled: json['silencerEnabled'] as bool? ?? false,
     elderEnabled: json['elderEnabled'] as bool? ?? false,
     sniperEnabled: json['sniperEnabled'] as bool? ?? false,
+    jesterEnabled: json['jesterEnabled'] as bool? ?? false,
+    godfatherEnabled: json['godfatherEnabled'] as bool? ?? false,
+    guardEnabled: json['guardEnabled'] as bool? ?? false,
+    undertakerEnabled: json['undertakerEnabled'] as bool? ?? false,
     // Tolerated as missing: settings saved before the settings sheet kept
     // these two fall back to the defaults.
     discussionSeconds:
@@ -435,6 +455,10 @@ class MatchSettings {
     bool? silencerEnabled,
     bool? elderEnabled,
     bool? sniperEnabled,
+    bool? jesterEnabled,
+    bool? godfatherEnabled,
+    bool? guardEnabled,
+    bool? undertakerEnabled,
     bool? pressureCurveEnabled,
     bool? revealNightVictimRole,
     bool? interfaceHintsEnabled,
@@ -468,6 +492,10 @@ class MatchSettings {
     silencerEnabled: silencerEnabled ?? this.silencerEnabled,
     elderEnabled: elderEnabled ?? this.elderEnabled,
     sniperEnabled: sniperEnabled ?? this.sniperEnabled,
+    jesterEnabled: jesterEnabled ?? this.jesterEnabled,
+    godfatherEnabled: godfatherEnabled ?? this.godfatherEnabled,
+    guardEnabled: guardEnabled ?? this.guardEnabled,
+    undertakerEnabled: undertakerEnabled ?? this.undertakerEnabled,
     pressureCurveEnabled: pressureCurveEnabled ?? this.pressureCurveEnabled,
     revealNightVictimRole: revealNightVictimRole ?? this.revealNightVictimRole,
     interfaceHintsEnabled: interfaceHintsEnabled ?? this.interfaceHintsEnabled,
@@ -508,6 +536,10 @@ class MatchSettings {
           silencerEnabled == other.silencerEnabled &&
           elderEnabled == other.elderEnabled &&
           sniperEnabled == other.sniperEnabled &&
+          jesterEnabled == other.jesterEnabled &&
+          godfatherEnabled == other.godfatherEnabled &&
+          guardEnabled == other.guardEnabled &&
+          undertakerEnabled == other.undertakerEnabled &&
           pressureCurveEnabled == other.pressureCurveEnabled &&
           revealNightVictimRole == other.revealNightVictimRole &&
           interfaceHintsEnabled == other.interfaceHintsEnabled &&
@@ -549,6 +581,15 @@ class MatchSettings {
     postMatchCoachingEnabled,
     midDiscussionConfrontation,
     tabletopPresentation,
+    if (jesterEnabled ||
+        godfatherEnabled ||
+        guardEnabled ||
+        undertakerEnabled) ...[
+      jesterEnabled,
+      godfatherEnabled,
+      guardEnabled,
+      undertakerEnabled,
+    ],
   ]);
 
   @override

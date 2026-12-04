@@ -242,11 +242,15 @@ class InvestigateCast extends TimelineEvent {
   final int actorSeat;
   final int targetSeat;
 
+  /// A tool supplied the answer, so this check could not spend a mask.
+  final bool answerReplaced;
+
   const InvestigateCast({
     required super.at,
     required super.phaseRef,
     required this.actorSeat,
     required this.targetSeat,
+    this.answerReplaced = false,
   });
 
   @override
@@ -257,18 +261,50 @@ class InvestigateCast extends TimelineEvent {
           at == other.at &&
           phaseRef == other.phaseRef &&
           actorSeat == other.actorSeat &&
-          targetSeat == other.targetSeat;
+          targetSeat == other.targetSeat &&
+          answerReplaced == other.answerReplaced;
 
   @override
   int get hashCode =>
       at.hashCode ^
       phaseRef.hashCode ^
       actorSeat.hashCode ^
-      targetSeat.hashCode;
+      targetSeat.hashCode ^
+      (answerReplaced ? 1 : 0);
 
   @override
   String toString() =>
       'InvestigateCast(at=$at, phaseRef=$phaseRef, actorSeat=$actorSeat, targetSeat=$targetSeat)';
+}
+
+/// The private choice only. Neither a read's answer nor a ward's effect is
+/// persisted as part of this action.
+class RoleNightTargetCast extends TimelineEvent {
+  final NightActionKind kind;
+  final int actorSeat;
+  final int targetSeat;
+
+  const RoleNightTargetCast({
+    required super.at,
+    required super.phaseRef,
+    required this.kind,
+    required this.actorSeat,
+    required this.targetSeat,
+  }) : assert(
+         kind == NightActionKind.guard || kind == NightActionKind.undertake,
+       );
+
+  @override
+  bool operator ==(Object other) =>
+      other is RoleNightTargetCast &&
+      at == other.at &&
+      phaseRef == other.phaseRef &&
+      kind == other.kind &&
+      actorSeat == other.actorSeat &&
+      targetSeat == other.targetSeat;
+
+  @override
+  int get hashCode => Object.hash(at, phaseRef, kind, actorSeat, targetSeat);
 }
 
 /// A Citizen recorded a suspicion.

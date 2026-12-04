@@ -161,12 +161,15 @@ class _CharactersScreenState extends ConsumerState<CharactersScreen> {
 Color _roleColor(BuildContext context, Role role) {
   final colors = context.colors;
   return switch (role) {
-    Role.mafia => colors.roleMafia,
+    Role.mafia || Role.godfather => colors.roleMafia,
     Role.silencer => colors.roleMafia,
     Role.doctor => colors.roleDoctor,
     Role.detective => colors.roleDetective,
     Role.elder || Role.sniper => colors.roleCitizen,
-    Role.citizen => colors.roleCitizen,
+    Role.citizen ||
+    Role.jester ||
+    Role.guard ||
+    Role.undertaker => colors.roleCitizen,
   };
 }
 

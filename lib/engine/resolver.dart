@@ -43,8 +43,13 @@ class NightResolution {
   /// The seat the mafia chose that the doctor protected, or null if no save
   /// occurred. Written to the event log; never handed to a screen.
   final int? savedSeat;
+  final bool guardIntercepted;
 
-  const NightResolution({required this.report, this.savedSeat});
+  const NightResolution({
+    required this.report,
+    this.savedSeat,
+    this.guardIntercepted = false,
+  });
 }
 
 class NightResolver {
@@ -52,6 +57,7 @@ class NightResolver {
   static NightResolution resolveNight({
     required Match match,
     required DateTime now,
+    Set<int> lockedSeats = const {},
   }) {
     // Only *tonight's* actions count.
     //
@@ -74,11 +80,15 @@ class NightResolver {
 
     // Gather mafia votes from tonight's event log
     final mafiaVotes = <int, int>{}; // targetSeat -> count
+    int? godfatherTarget;
     for (final event in match.eventLog) {
       if (event is MafiaVoteCast &&
           tonight(event) &&
           inMatch(event.actorSeat)) {
         mafiaVotes[event.targetSeat] = (mafiaVotes[event.targetSeat] ?? 0) + 1;
+        if (match.players[event.actorSeat].role == Role.godfather) {
+          godfatherTarget = event.targetSeat;
+        }
       }
     }
 
@@ -97,6 +107,8 @@ class NightResolver {
 
       if (tiedTargets.length == 1) {
         victimSeat = tiedTargets.first;
+      } else if (tiedTargets.contains(godfatherTarget)) {
+        victimSeat = godfatherTarget;
       } else {
         // Tie-break on the stream reserved for it.
         //
@@ -146,6 +158,25 @@ class NightResolver {
         protectedSeats.add(tied[rng.nextInt(tied.length)]);
       }
     }
+
+    // A locked ward stops the attack before a Guard can intercept. Check the
+    // final seat again after the redirect so a lock on the Guard also works.
+    if (lockedSeats.contains(victimSeat)) victimSeat = null;
+    var guardIntercepted = false;
+    if (victimSeat != null && match.players.any((p) => p.role == Role.guard)) {
+      for (final action in match.eventLog.whereType<RoleNightTargetCast>()) {
+        if (action.kind == NightActionKind.guard &&
+            tonight(action) &&
+            inMatch(action.actorSeat) &&
+            match.players[action.actorSeat].role == Role.guard &&
+            action.targetSeat == victimSeat) {
+          victimSeat = action.actorSeat;
+          guardIntercepted = true;
+          break;
+        }
+      }
+    }
+    if (lockedSeats.contains(victimSeat)) victimSeat = null;
 
     // Check if victim was protected.
     //
@@ -250,6 +281,7 @@ class NightResolver {
 
     return NightResolution(
       savedSeat: savedSeat,
+      guardIntercepted: guardIntercepted,
       report: MorningReport(
         victimSeat: orderedDeaths.isEmpty ? null : orderedDeaths.first,
         victimSeats: orderedDeaths,

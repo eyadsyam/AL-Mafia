@@ -9,7 +9,13 @@ class MatchOutcome {
   final Alignment winner;
   final DateTime completedAt;
 
-  const MatchOutcome({required this.winner, required this.completedAt});
+  final String? outcomeReason;
+
+  const MatchOutcome({
+    required this.winner,
+    required this.completedAt,
+    this.outcomeReason,
+  });
 
   @override
   bool operator ==(Object other) =>
@@ -17,10 +23,12 @@ class MatchOutcome {
       other is MatchOutcome &&
           runtimeType == other.runtimeType &&
           winner == other.winner &&
-          completedAt == other.completedAt;
+          completedAt == other.completedAt &&
+          outcomeReason == other.outcomeReason;
 
   @override
-  int get hashCode => winner.hashCode ^ completedAt.hashCode;
+  int get hashCode =>
+      winner.hashCode ^ completedAt.hashCode ^ (outcomeReason?.hashCode ?? 0);
 
   @override
   String toString() => 'MatchOutcome(winner=$winner, completedAt=$completedAt)';

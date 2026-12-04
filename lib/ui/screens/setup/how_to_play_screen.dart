@@ -251,7 +251,7 @@ class _RolesSection extends StatelessWidget {
               padding: EdgeInsets.all(spacing.md),
               child: Column(
                 children: [
-                  for (final role in Role.values) ...[
+                  for (final role in Role.values.take(Role.jester.index)) ...[
                     if (role != Role.values.first) SizedBox(height: spacing.md),
                     _RoleRow(role: role),
                   ],
@@ -273,12 +273,15 @@ class _RoleRow extends StatelessWidget {
   /// The bone-white emblems from `assets/icons/`, solved to identical ink
   /// coverage so no role's mark reads as louder than another's.
   String get _emblem => switch (role) {
-    Role.mafia => AppIcons.roleMafia,
+    Role.mafia || Role.godfather => AppIcons.roleMafia,
     Role.silencer => AppIcons.roleMafia,
     Role.doctor => AppIcons.roleDoctor,
     Role.detective => AppIcons.roleDetective,
     Role.elder || Role.sniper => AppIcons.roleCitizen,
-    Role.citizen => AppIcons.roleCitizen,
+    Role.citizen ||
+    Role.jester ||
+    Role.guard ||
+    Role.undertaker => AppIcons.roleCitizen,
   };
 
   @override

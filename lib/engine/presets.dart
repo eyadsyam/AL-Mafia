@@ -118,6 +118,10 @@ enum MatchPreset {
     silencerEnabled: false,
     elderEnabled: false,
     sniperEnabled: false,
+    jesterEnabled: false,
+    godfatherEnabled: false,
+    guardEnabled: false,
+    undertakerEnabled: false,
   );
 
   /// This preset's role split for [playerCount] (ruling RL22, 2026-10-21).

@@ -108,13 +108,17 @@ abstract final class EngineCopy {
   }) => elderReveals && role == Role.elder
       ? l10n.nightElderRevealTile
       : switch (role) {
-        Role.mafia => l10n.nightSpecialMafia,
-        Role.silencer => l10n.nightSpecialSilencer,
-        Role.doctor => l10n.nightSpecialDoctor,
-        Role.detective => l10n.nightSpecialDetective,
-        Role.sniper => l10n.nightSpecialSniper,
-        Role.elder || Role.citizen => l10n.nightSpecialCitizen,
-      };
+          Role.mafia || Role.godfather => l10n.nightSpecialMafia,
+          Role.silencer => l10n.nightSpecialSilencer,
+          Role.doctor => l10n.nightSpecialDoctor,
+          Role.detective => l10n.nightSpecialDetective,
+          Role.sniper => l10n.nightSpecialSniper,
+          Role.elder ||
+          Role.citizen ||
+          Role.jester ||
+          Role.guard ||
+          Role.undertaker => l10n.nightSpecialCitizen,
+        };
 
   /// The one line under a role's night question online (#u6).
   ///
@@ -131,14 +135,18 @@ abstract final class EngineCopy {
     Role role, {
     bool bulletInHand = true,
   }) => switch (role) {
-    Role.mafia => l10n.nightLineMafia,
+    Role.mafia || Role.godfather => l10n.nightLineMafia,
     Role.silencer => l10n.nightLineSilencer,
     Role.doctor => l10n.nightLineDoctor,
     Role.detective => l10n.nightLineDetective,
     Role.sniper =>
       bulletInHand ? l10n.nightLineSniper : l10n.nightLineSniperSpent,
     // Owner, 2026-10-29: the Elder's night is the Citizen's, word for word.
-    Role.elder || Role.citizen => l10n.nightLineCitizen,
+    Role.elder ||
+    Role.citizen ||
+    Role.jester ||
+    Role.guard ||
+    Role.undertaker => l10n.nightLineCitizen,
   };
 
   /// A play hint's sentence (doc 13 §4.3).
@@ -220,6 +228,10 @@ abstract final class EngineCopy {
     Role.elder => l10n.roleElder,
     Role.sniper => l10n.roleSniper,
     Role.citizen => l10n.roleCitizen,
+    Role.jester => l10n.roleJester,
+    Role.godfather => l10n.roleGodfather,
+    Role.guard => l10n.roleGuard,
+    Role.undertaker => l10n.roleUndertaker,
   };
 
   /// A role's card description.
@@ -232,6 +244,10 @@ abstract final class EngineCopy {
         Role.elder => l10n.roleElderDescription,
         Role.sniper => l10n.roleSniperDescription,
         Role.citizen => l10n.roleCitizenDescription,
+        Role.jester => l10n.roleJesterDescription,
+        Role.godfather => l10n.roleGodfatherDescription,
+        Role.guard => l10n.roleGuardDescription,
+        Role.undertaker => l10n.roleUndertakerDescription,
       };
 
   /// The night question a role is asked.
@@ -239,11 +255,15 @@ abstract final class EngineCopy {
   /// All four must render the same amount of ink and must not name any role;
   /// see `night_prompt_balance_test`.
   static String nightPrompt(AppLocalizations l10n, Role role) => switch (role) {
-    Role.mafia => l10n.nightPromptMafia,
+    Role.mafia || Role.godfather => l10n.nightPromptMafia,
     Role.silencer => l10n.nightPromptSilencer,
     Role.doctor => l10n.nightPromptDoctor,
     Role.detective => l10n.nightPromptDetective,
     Role.sniper => l10n.nightPromptSniper,
-    Role.elder || Role.citizen => l10n.nightPromptCitizen,
+    Role.elder ||
+    Role.citizen ||
+    Role.jester ||
+    Role.guard ||
+    Role.undertaker => l10n.nightPromptCitizen,
   };
 }

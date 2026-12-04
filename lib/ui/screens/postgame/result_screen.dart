@@ -178,6 +178,7 @@ class ResultScreen extends StatelessWidget {
 Color _roleColor(BuildContext context, engine.Role role) {
   final colors = context.colors;
   switch (role) {
+    case engine.Role.godfather:
     case engine.Role.mafia:
     case engine.Role.silencer:
       return colors.roleMafia;
@@ -187,6 +188,9 @@ Color _roleColor(BuildContext context, engine.Role role) {
       return colors.roleDetective;
     case engine.Role.elder:
     case engine.Role.sniper:
+    case engine.Role.jester:
+    case engine.Role.guard:
+    case engine.Role.undertaker:
     case engine.Role.citizen:
       return colors.roleCitizen;
   }
@@ -369,13 +373,19 @@ class _ResultStageState extends State<_ResultStage>
   String _lineFor(BuildContext context, engine.Role role, bool won) {
     final l = context.l10n;
     return switch (role) {
-      engine.Role.mafia || engine.Role.silencer =>
-        won ? l.resultLineMafiaWin : l.resultLineMafiaLose,
+      engine.Role.mafia ||
+      engine.Role.silencer ||
+      engine.Role.godfather ||
+      engine.Role.jester => won ? l.resultLineMafiaWin : l.resultLineMafiaLose,
       engine.Role.doctor =>
         won ? l.resultLineDoctorWin : l.resultLineDoctorLose,
       engine.Role.detective =>
         won ? l.resultLineDetectiveWin : l.resultLineDetectiveLose,
-      engine.Role.elder || engine.Role.sniper || engine.Role.citizen =>
+      engine.Role.elder ||
+      engine.Role.sniper ||
+      engine.Role.citizen ||
+      engine.Role.guard ||
+      engine.Role.undertaker =>
         won ? l.resultLineCitizenWin : l.resultLineCitizenLose,
     };
   }
@@ -1463,12 +1473,16 @@ class _BondResultMoment extends ConsumerWidget {
       zeroDeaths: rows.every((row) => row.eliminatedLabel == null),
     );
     final line = switch (role) {
-      engine.Role.mafia => context.l10n.bondMomentMafia,
+      engine.Role.mafia ||
+      engine.Role.godfather => context.l10n.bondMomentMafia,
       engine.Role.silencer => context.l10n.bondMomentMafia,
       engine.Role.doctor => context.l10n.bondMomentDoctor,
       engine.Role.detective => context.l10n.bondMomentDetective,
       engine.Role.elder || engine.Role.sniper => context.l10n.bondMomentCitizen,
-      engine.Role.citizen => context.l10n.bondMomentCitizen,
+      engine.Role.citizen ||
+      engine.Role.jester ||
+      engine.Role.guard ||
+      engine.Role.undertaker => context.l10n.bondMomentCitizen,
     };
     return Text(
       line,
@@ -1519,13 +1533,16 @@ class _GalleryThumb extends StatelessWidget {
   const _GalleryThumb({required this.role, this.height});
 
   String get _art => switch (role) {
-    engine.Role.mafia => AppGallery.galleryMafia,
+    engine.Role.mafia || engine.Role.godfather => AppGallery.galleryMafia,
     engine.Role.silencer => AppGallery.gallerySilencer,
     engine.Role.doctor => AppGallery.galleryDoctor,
     engine.Role.detective => AppGallery.galleryDetective,
     engine.Role.elder => AppGallery.galleryElder,
     engine.Role.sniper => AppGallery.gallerySniper,
-    engine.Role.citizen => AppGallery.galleryCitizen,
+    engine.Role.citizen ||
+    engine.Role.jester ||
+    engine.Role.guard ||
+    engine.Role.undertaker => AppGallery.galleryCitizen,
   };
 
   @override

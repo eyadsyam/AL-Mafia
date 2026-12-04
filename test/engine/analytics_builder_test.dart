@@ -93,6 +93,11 @@ void main() {
                 kind: NightActionKind.investigate,
                 targetSeat: other,
               );
+            case Role.jester:
+            case Role.godfather:
+            case Role.guard:
+            case Role.undertaker:
+              throw StateError('Unexpected role in the legacy fixture');
             case Role.citizen:
               final other = [
                 for (int i = 0; i < 7; i++)
@@ -252,6 +257,11 @@ void main() {
                 kind: NightActionKind.investigate,
                 targetSeat: other,
               );
+            case Role.jester:
+            case Role.godfather:
+            case Role.guard:
+            case Role.undertaker:
+              throw StateError('Unexpected role in the legacy fixture');
             case Role.citizen:
               final other = [
                 for (int i = 0; i < 7; i++)
@@ -388,6 +398,11 @@ void main() {
                   kind: NightActionKind.investigate,
                   targetSeat: other,
                 );
+              case Role.jester:
+              case Role.godfather:
+              case Role.guard:
+              case Role.undertaker:
+                throw StateError('Unexpected role in the legacy fixture');
               case Role.citizen:
                 final other = [
                   for (int i = 0; i < 7; i++)
@@ -525,6 +540,11 @@ void main() {
                 kind: NightActionKind.investigate,
                 targetSeat: other,
               );
+            case Role.jester:
+            case Role.godfather:
+            case Role.guard:
+            case Role.undertaker:
+              throw StateError('Unexpected role in the legacy fixture');
             case Role.citizen:
               final other = [
                 for (int i = 0; i < 7; i++)
@@ -675,6 +695,11 @@ void main() {
                 kind: NightActionKind.investigate,
                 targetSeat: other,
               );
+            case Role.jester:
+            case Role.godfather:
+            case Role.guard:
+            case Role.undertaker:
+              throw StateError('Unexpected role in the legacy fixture');
             case Role.citizen:
               final other = [
                 for (int i = 0; i < 7; i++)
@@ -816,6 +841,11 @@ void main() {
                 kind: NightActionKind.investigate,
                 targetSeat: other,
               );
+            case Role.jester:
+            case Role.godfather:
+            case Role.guard:
+            case Role.undertaker:
+              throw StateError('Unexpected role in the legacy fixture');
             case Role.citizen:
               final other = [
                 for (int i = 0; i < 7; i++)

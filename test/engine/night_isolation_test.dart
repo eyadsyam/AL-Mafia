@@ -78,7 +78,12 @@ void main() {
         Role.mafia => mafiaTarget,
         Role.doctor => doctorTarget,
         // Anyone will do; the investigation does not affect the resolution.
-        Role.detective || Role.citizen => _firstOther(engine, seat),
+        Role.detective ||
+        Role.citizen ||
+        Role.jester ||
+        Role.godfather ||
+        Role.guard ||
+        Role.undertaker => _firstOther(engine, seat),
         Role.silencer ||
         Role.elder ||
         Role.sniper => throw StateError('new roles are off in this test'),
@@ -89,7 +94,11 @@ void main() {
           Role.mafia => NightActionKind.mafiaVote,
           Role.doctor => NightActionKind.protect,
           Role.detective => NightActionKind.investigate,
-          Role.citizen => NightActionKind.suspect,
+          Role.citizen ||
+          Role.jester ||
+          Role.godfather ||
+          Role.guard ||
+          Role.undertaker => NightActionKind.suspect,
           Role.silencer ||
           Role.elder ||
           Role.sniper => throw StateError('new roles are off in this test'),

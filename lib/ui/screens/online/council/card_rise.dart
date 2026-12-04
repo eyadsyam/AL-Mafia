@@ -17,13 +17,16 @@ import '../../../theme/mafia_theme.dart';
 /// one painted face per role in this app, it is luminance-matched against the
 /// other three, and a second set would be a second thing to keep matched.
 String faceFor(Role role) => switch (role) {
-  Role.mafia => AppImages.cardFaceMafia,
+  Role.mafia || Role.godfather => AppImages.cardFaceMafia,
   Role.silencer => AppImages.cardFaceSilencer,
   Role.doctor => AppImages.cardFaceDoctor,
   Role.detective => AppImages.cardFaceDetective,
   Role.elder => AppImages.cardFaceElder,
   Role.sniper => AppImages.cardFaceSniper,
-  Role.citizen => AppImages.cardFaceCitizen,
+  Role.citizen ||
+  Role.jester ||
+  Role.guard ||
+  Role.undertaker => AppImages.cardFaceCitizen,
 };
 
 /// Doc 15 §S-O12: the eliminated player's card rises, holds, and flips.

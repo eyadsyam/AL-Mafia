@@ -52,6 +52,7 @@ class VoteResultScreen extends StatelessWidget {
   Color _roleColor(BuildContext context, Role role) {
     final colors = context.colors;
     switch (role) {
+      case Role.godfather:
       case Role.mafia:
       case Role.silencer:
         return colors.roleMafia;
@@ -61,6 +62,9 @@ class VoteResultScreen extends StatelessWidget {
         return colors.roleDetective;
       case Role.elder:
       case Role.sniper:
+      case Role.jester:
+      case Role.guard:
+      case Role.undertaker:
       case Role.citizen:
         return colors.roleCitizen;
     }

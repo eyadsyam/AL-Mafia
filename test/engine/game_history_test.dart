@@ -50,6 +50,11 @@ void main() {
         switch (role) {
           case Role.doctor:
             protects[seat] = target;
+          case Role.jester:
+          case Role.godfather:
+          case Role.guard:
+          case Role.undertaker:
+            throw StateError('Unexpected role in the legacy fixture');
           case Role.citizen:
             suspicions[seat] = target;
           case Role.detective:

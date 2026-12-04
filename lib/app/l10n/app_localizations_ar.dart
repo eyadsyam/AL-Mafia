@@ -329,6 +329,18 @@ class AppLocalizationsAr extends AppLocalizations {
   String get roleSniper => 'القناص';
 
   @override
+  String get roleJester => 'المهرج';
+
+  @override
+  String get roleGodfather => 'العرّاب';
+
+  @override
+  String get roleGuard => 'الحارس';
+
+  @override
+  String get roleUndertaker => 'التُّربي';
+
+  @override
   String get roleCitizen => 'مواطن';
 
   @override
@@ -354,6 +366,22 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get roleSniperDescription =>
       'معاك طلقة واحدة. لو ضربت مافيا يموت، ولو أخطأت تموتوا إنتوا الاتنين';
+
+  @override
+  String get roleJesterDescription =>
+      'إنت مع المافيا وهما عارفينك. مبتقتلش، ولو البلد طلّعتك بالتصويت المافيا تكسب على طول.';
+
+  @override
+  String get roleGodfatherDescription =>
+      'إنت كبير المافيا. بتقتل معاهم، ولو اتعادلوا كلمتك هي اللي تمشي. أول مرة المحقق يفحصك هيشوفك مواطن.';
+
+  @override
+  String get roleGuardDescription =>
+      'كل ليلة بتحرس لاعب. لو المافيا جت تقتله، بتموت إنت بداله.';
+
+  @override
+  String get roleUndertakerDescription =>
+      'كل ليلة بتختار واحد من اللي ماتوا وتعرف دوره الحقيقي.';
 
   @override
   String get roleCitizenDescription =>
@@ -424,6 +452,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get nightPromptSniper => 'مين بيكدب عليك الليلة؟';
+
+  @override
+  String get nightPromptGuard => 'مين عايز تحرسه الليلة؟';
+
+  @override
+  String get nightPromptUndertaker => 'مين عايز تكشفه الليلة؟';
 
   @override
   String get nightPromptCitizen => 'مين شاكك فيه الليلة دي؟';
@@ -6420,6 +6454,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get resultCoins => 'الكوينز';
+
+  @override
+  String get resultJesterVotedOut => 'المهرج خرج بالتصويت، والمافيا كسبت';
 
   @override
   String get resultCoinBotWin => 'فزت على الكمبيوتر';

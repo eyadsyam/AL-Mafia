@@ -35,6 +35,7 @@ import 'bullets.dart';
 import 'match_engine.dart';
 import 'models/enums.dart';
 import 'models/match.dart';
+import 'models/player.dart';
 import 'models/timeline_event.dart';
 import 'resolver.dart';
 import 'seed.dart';
@@ -91,7 +92,7 @@ class NightActionMove extends Move {
   });
 
   @override
-  void apply(MatchEngine engine) => engine.submitNightAction(
+  InvestigateResult? apply(MatchEngine engine) => engine.submitNightAction(
     seat: seat,
     kind: kind,
     targetSeat: targetSeat,
@@ -367,7 +368,7 @@ bool isTerminal(Match match) =>
 ///
 /// Seeded from the match seed and the phase index, never from `Random()`, so
 /// every client that replays the log lands on the same default. Returns null
-/// only in a terminal state.
+/// in a terminal state or when the Jester has no online night action.
 ///
 /// Doc 10 §8.2 asks for a *specific* default per phase — "no protection", "no
 /// investigation", "recorded as skipped", "abstain". Those are actions this
@@ -377,7 +378,24 @@ bool isTerminal(Match match) =>
 /// seed, which keeps the *"a phase can never stall"* guarantee that §8.2 exists
 /// to provide, and the fuzz harness proves it holds.
 Move? defaultMoveOnExpiry(Match match, {required int phaseIndex}) {
-  final moves = legalMoves(match);
+  var moves = legalMoves(match);
+  final seat = match.currentActorSeat;
+  if (match.phase == GamePhase.night && seat != null && moves.isNotEmpty) {
+    switch (match.players[seat].role) {
+      case Role.jester:
+        return null;
+      case Role.guard:
+      case Role.undertaker:
+        return SkipNightActionMove(seat: seat);
+      case Role.godfather:
+        moves = moves
+            .whereType<NightActionMove>()
+            .where((move) => !move.useBullet)
+            .toList();
+      default:
+        break;
+    }
+  }
   if (moves.isEmpty) return null;
   if (moves.length == 1) return moves.first;
   final rng = Random(deriveSeed(match.seed, SeedSalt.timerDefault, phaseIndex));
@@ -422,7 +440,7 @@ List<Move> _nightMoves(Match match) {
   final silencerKills =
       actor.role == Role.silencer &&
       !match.players.any(
-        (p) => p.status == PlayerStatus.alive && p.role == Role.mafia,
+        (p) => p.status == PlayerStatus.alive && p.role.isPrimaryKiller,
       );
 
   final moves = <Move>[
@@ -443,7 +461,11 @@ List<Move> _nightMoves(Match match) {
   ];
   for (final target in match.players) {
     if (target.seat == seat) continue;
-    if (target.status != PlayerStatus.alive) continue;
+    if (kind == NightActionKind.undertake
+        ? !canUndertake(match, target)
+        : target.status != PlayerStatus.alive) {
+      continue;
+    }
     // The Mafia never choose one of their own (owner, 2026-10-01).
     if ((kind == NightActionKind.mafiaVote || silencerKills) &&
         target.role.alignment == Alignment.mafia) {
@@ -479,6 +501,12 @@ List<Move> _nightMoves(Match match) {
   }
   return moves;
 }
+
+/// A seat removed during the current night is too recent for a read.
+bool canUndertake(Match match, Player target) =>
+    target.status == PlayerStatus.dead &&
+    target.eliminatedOn !=
+        PhaseRef(phase: GamePhase.night, number: match.dayNumber);
 
 /// Every living player the current accuser may name.
 ///

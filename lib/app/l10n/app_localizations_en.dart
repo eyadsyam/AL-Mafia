@@ -335,6 +335,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roleSniper => 'Sniper';
 
   @override
+  String get roleJester => 'Jester';
+
+  @override
+  String get roleGodfather => 'Godfather';
+
+  @override
+  String get roleGuard => 'Guard';
+
+  @override
+  String get roleUndertaker => 'Undertaker';
+
+  @override
   String get roleCitizen => 'Citizen';
 
   @override
@@ -360,6 +372,22 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get roleSniperDescription =>
       'You have one shot. A Mafia target dies; a town target takes you down too.';
+
+  @override
+  String get roleJesterDescription =>
+      'You\'re with the Mafia and they know who you are. You can\'t kill. If the Town votes you out, the Mafia wins immediately.';
+
+  @override
+  String get roleGodfatherDescription =>
+      'You lead the Mafia. You kill with them and break ties in their votes. The first time the Detective checks you, you\'ll look like a Citizen.';
+
+  @override
+  String get roleGuardDescription =>
+      'Each night you guard a player. If the Mafia tries to kill them, you die in their place.';
+
+  @override
+  String get roleUndertakerDescription =>
+      'Each night you choose a dead player and learn their true role.';
 
   @override
   String get roleCitizenDescription =>
@@ -430,6 +458,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get nightPromptSniper => 'Who is lying to you tonight?';
+
+  @override
+  String get nightPromptGuard => 'Who will you guard tonight?';
+
+  @override
+  String get nightPromptUndertaker => 'Whose role will you uncover tonight?';
 
   @override
   String get nightPromptCitizen => 'Whose behaviour do you doubt tonight?';
@@ -6524,6 +6558,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get resultCoins => 'Coins';
+
+  @override
+  String get resultJesterVotedOut =>
+      'The Jester was voted out, and the Mafia won';
 
   @override
   String get resultCoinBotWin => 'You beat the computer';

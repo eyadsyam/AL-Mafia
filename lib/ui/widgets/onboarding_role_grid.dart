@@ -53,7 +53,7 @@ class OnboardingRoleGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final spacing = context.spacing;
-    const roles = Role.values;
+    final roles = Role.values.sublist(0, Role.jester.index);
 
     return Column(
       children: [
@@ -140,13 +140,16 @@ class _RoleTileState extends State<_RoleTile>
   }
 
   String get _painting => switch (widget.role) {
-    Role.mafia => AppGallery.galleryMafia,
+    Role.mafia || Role.godfather => AppGallery.galleryMafia,
     Role.silencer => AppGallery.gallerySilencer,
     Role.doctor => AppGallery.galleryDoctor,
     Role.detective => AppGallery.galleryDetective,
     Role.elder => AppGallery.galleryElder,
     Role.sniper => AppGallery.gallerySniper,
-    Role.citizen => AppGallery.galleryCitizen,
+    Role.citizen ||
+    Role.jester ||
+    Role.guard ||
+    Role.undertaker => AppGallery.galleryCitizen,
   };
 
   @override

@@ -1,6 +1,7 @@
 import 'balance_guard.dart';
 import 'models/enums.dart';
 import 'models/match_settings.dart';
+import 'optional_roles.dart';
 import 'presets.dart';
 
 enum RulesPreset { fast, classic, brutal, custom }
@@ -44,6 +45,9 @@ class RulesChoice {
         'elder_setting_mismatch',
       if ((counts[Role.sniper] ?? 0) != (settings.sniperEnabled ? 1 : 0))
         'sniper_setting_mismatch',
+      for (final rule in OptionalRoleRule.values)
+        if ((counts[rule.role] ?? 0) != (rule.enabled(settings) ? 1 : 0))
+          '${rule.name}_setting_mismatch',
     ];
     if (issues.isNotEmpty) throw ArgumentError(issues.join(', '));
     return RulesChoice._(RulesPreset.custom, settings, counts);

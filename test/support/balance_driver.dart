@@ -531,6 +531,7 @@ Move _nightMove(
       .firstWhere((m) => true, orElse: () => null);
 
   switch (role) {
+    case Role.godfather:
     case Role.mafia:
       // «الليلة الهادية» — spent the night after the table put a vote on one of
       // us. A quiet morning is the only way to take the trace away, and the
@@ -597,6 +598,7 @@ Move _nightMove(
         rng,
       );
 
+    case Role.jester:
     case Role.citizen:
       if (plain.isEmpty) return skips.first;
       // Their own impression, published only by dying with it. This is the
@@ -615,7 +617,11 @@ Move _nightMove(
         }
       }
       return target;
-    case Role.silencer || Role.elder || Role.sniper:
+    case Role.silencer ||
+        Role.elder ||
+        Role.sniper ||
+        Role.guard ||
+        Role.undertaker:
       throw StateError('new roles are off in this test');
   }
 }

@@ -6,6 +6,7 @@
 library engine.balance_guard;
 
 import 'models/enums.dart';
+import 'optional_roles.dart';
 import 'presets.dart';
 
 /// A single balance issue found during validation.
@@ -98,8 +99,7 @@ class BalanceGuard {
       );
     }
 
-    final mafiaCount =
-        (roleCounts[Role.mafia] ?? 0) + (roleCounts[Role.silencer] ?? 0);
+    final mafiaCount = mafiaTeamCount(roleCounts);
 
     // Blocking: no mafia
     if (mafiaCount < 1) {
@@ -159,6 +159,13 @@ class BalanceGuard {
         const BalanceIssue(code: 'sniper_min_players', blocking: true),
       );
     }
+
+    issues.addAll(
+      newRoleDeckIssues(
+        playerCount,
+        roleCounts,
+      ).map((code) => BalanceIssue(code: code, blocking: true)),
+    );
 
     // Sort: blocking first (true > false)
     issues.sort((a, b) => (b.blocking ? 1 : 0).compareTo(a.blocking ? 1 : 0));

@@ -7,13 +7,28 @@ enum Alignment { mafia, town }
 
 /// A player's role determines their night action and win condition.
 /// Reference: data-model.md §3
-enum Role { mafia, silencer, doctor, detective, elder, sniper, citizen }
+enum Role {
+  mafia,
+  silencer,
+  doctor,
+  detective,
+  elder,
+  sniper,
+  citizen,
+  jester,
+  godfather,
+  guard,
+  undertaker,
+}
 
 extension RoleX on Role {
   /// Returns the alignment: mafia roles align with mafia; others with town.
-  Alignment get alignment => this == Role.mafia || this == Role.silencer
+  Alignment get alignment =>
+      isPrimaryKiller || this == Role.silencer || this == Role.jester
       ? Alignment.mafia
       : Alignment.town;
+
+  bool get isPrimaryKiller => this == Role.mafia || this == Role.godfather;
 }
 
 /// A player's current vital status.
@@ -62,7 +77,15 @@ enum DayTieRule { revote, noElimination }
 
 /// Type of night action a player may perform.
 /// Reference: data-model.md §5
-enum NightActionKind { mafiaVote, silence, protect, investigate, suspect }
+enum NightActionKind {
+  mafiaVote,
+  silence,
+  protect,
+  investigate,
+  suspect,
+  guard,
+  undertake,
+}
 
 /// The night action every role performs, as a total function of the role.
 ///
@@ -71,12 +94,14 @@ enum NightActionKind { mafiaVote, silence, protect, investigate, suspect }
 /// answer it differently from the engine.
 extension RoleNightAction on Role {
   NightActionKind get nightAction => switch (this) {
-    Role.mafia => NightActionKind.mafiaVote,
+    Role.mafia || Role.godfather => NightActionKind.mafiaVote,
     Role.silencer => NightActionKind.silence,
     Role.doctor => NightActionKind.protect,
     Role.detective => NightActionKind.investigate,
     Role.elder || Role.sniper => NightActionKind.suspect,
-    Role.citizen => NightActionKind.suspect,
+    Role.citizen || Role.jester => NightActionKind.suspect,
+    Role.guard => NightActionKind.guard,
+    Role.undertaker => NightActionKind.undertake,
   };
 }
 
@@ -117,12 +142,12 @@ enum BulletKind {
 /// tile on "choose nobody".
 extension RoleBullet on Role {
   BulletKind? get bullet => switch (this) {
-    Role.mafia => BulletKind.quietNight,
+    Role.mafia || Role.godfather => BulletKind.quietNight,
     Role.silencer => null,
     Role.doctor => BulletKind.selfProtect,
     Role.detective => null,
     Role.elder => null,
     Role.sniper => BulletKind.sniperShot,
-    Role.citizen => null,
+    Role.citizen || Role.jester || Role.guard || Role.undertaker => null,
   };
 }

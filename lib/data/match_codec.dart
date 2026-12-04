@@ -39,6 +39,8 @@ class MatchCodec {
         ? null
         : {
             'winner': match.outcome!.winner.name,
+            if (match.outcome!.outcomeReason case final reason?)
+              'outcomeReason': reason,
             'completedAt': match.outcome!.completedAt.toIso8601String(),
           },
   };
@@ -52,7 +54,9 @@ class MatchCodec {
       phase: _enumByName(GamePhase.values, json['phase'] as String),
       dayNumber: json['dayNumber'] as int,
       currentActorSeat: json['currentActorSeat'] as int?,
-      settings: MatchSettings.fromJson(json['settings'] as Map<String, dynamic>),
+      settings: MatchSettings.fromJson(
+        json['settings'] as Map<String, dynamic>,
+      ),
       players: [
         for (final p in (json['players'] as List))
           _decodePlayer(p as Map<String, dynamic>),
@@ -69,6 +73,7 @@ class MatchCodec {
                 outcome['winner'] as String,
               ),
               completedAt: DateTime.parse(outcome['completedAt'] as String),
+              outcomeReason: outcome['outcomeReason'] as String?,
             ),
     );
   }
@@ -156,6 +161,13 @@ class MatchCodec {
       InvestigateCast() => {
         ...base,
         'k': 'investigate',
+        'actor': e.actorSeat,
+        'target': e.targetSeat,
+        if (e.answerReplaced) 'answerReplaced': true,
+      },
+      RoleNightTargetCast() => {
+        ...base,
+        'k': e.kind.name,
         'actor': e.actorSeat,
         'target': e.targetSeat,
       },
@@ -309,6 +321,16 @@ class MatchCodec {
         return InvestigateCast(
           at: at,
           phaseRef: ref,
+          actorSeat: json['actor'] as int,
+          targetSeat: json['target'] as int,
+          answerReplaced: json['answerReplaced'] == true,
+        );
+      case 'guard':
+      case 'undertake':
+        return RoleNightTargetCast(
+          at: at,
+          phaseRef: ref,
+          kind: _enumByName(NightActionKind.values, json['k'] as String),
           actorSeat: json['actor'] as int,
           targetSeat: json['target'] as int,
         );

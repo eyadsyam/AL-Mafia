@@ -164,30 +164,39 @@ String bondLetter(AppLocalizations l, Role role, int tier) {
 }
 
 String bondTitle(AppLocalizations l, Role role) => switch (role) {
-  Role.mafia => l.bondTitleMafia,
+  Role.mafia || Role.godfather => l.bondTitleMafia,
   Role.silencer => l.bondTitleMafia,
   Role.doctor => l.bondTitleDoctor,
   Role.detective => l.bondTitleDetective,
   Role.elder || Role.sniper => l.bondTitleCitizen,
-  Role.citizen => l.bondTitleCitizen,
+  Role.citizen ||
+  Role.jester ||
+  Role.guard ||
+  Role.undertaker => l.bondTitleCitizen,
 };
 
 String bondHomeLine(AppLocalizations l, Role role) => switch (role) {
-  Role.mafia => l.bondHomeMafia,
+  Role.mafia || Role.godfather => l.bondHomeMafia,
   Role.silencer => l.bondHomeMafia,
   Role.doctor => l.bondHomeDoctor,
   Role.detective => l.bondHomeDetective,
   Role.elder || Role.sniper => l.bondHomeCitizen,
-  Role.citizen => l.bondHomeCitizen,
+  Role.citizen ||
+  Role.jester ||
+  Role.guard ||
+  Role.undertaker => l.bondHomeCitizen,
 };
 
 String bondMomentLine(AppLocalizations l, Role role) => switch (role) {
-  Role.mafia => l.bondMomentMafia,
+  Role.mafia || Role.godfather => l.bondMomentMafia,
   Role.silencer => l.bondMomentMafia,
   Role.doctor => l.bondMomentDoctor,
   Role.detective => l.bondMomentDetective,
   Role.elder || Role.sniper => l.bondMomentCitizen,
-  Role.citizen => l.bondMomentCitizen,
+  Role.citizen ||
+  Role.jester ||
+  Role.guard ||
+  Role.undertaker => l.bondMomentCitizen,
 };
 
 /// One public, fixed-height whisper on Home: the character's face, dissolving

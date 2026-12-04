@@ -495,13 +495,16 @@ class _Face extends StatelessWidget {
   });
 
   String _asset(Role role) => switch (role) {
-    Role.mafia => AppGallery.galleryMafia,
+    Role.mafia || Role.godfather => AppGallery.galleryMafia,
     Role.silencer => AppGallery.gallerySilencer,
     Role.doctor => AppGallery.galleryDoctor,
     Role.detective => AppGallery.galleryDetective,
     Role.elder => AppGallery.galleryElder,
     Role.sniper => AppGallery.gallerySniper,
-    Role.citizen => AppGallery.galleryCitizen,
+    Role.citizen ||
+    Role.jester ||
+    Role.guard ||
+    Role.undertaker => AppGallery.galleryCitizen,
   };
 
   @override

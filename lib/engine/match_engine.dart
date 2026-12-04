@@ -15,6 +15,7 @@ import 'models/match.dart';
 import 'models/match_settings.dart';
 import 'models/player.dart';
 import 'models/timeline_event.dart';
+import 'optional_roles.dart';
 import 'resolver.dart';
 import 'seed.dart';
 import 'views.dart';
@@ -106,8 +107,7 @@ class MatchEngine {
     }
 
     // Validate mafia count
-    final mafiaCount =
-        (roleCounts[Role.mafia] ?? 0) + (roleCounts[Role.silencer] ?? 0);
+    final mafiaCount = mafiaTeamCount(roleCounts);
     if (mafiaCount < 1) {
       throw ArgumentError('Must have at least 1 mafia, got $mafiaCount');
     }
@@ -130,6 +130,15 @@ class MatchEngine {
     if ((roleCounts[Role.sniper] ?? 0) != (settings.sniperEnabled ? 1 : 0) ||
         (settings.sniperEnabled && names.length < 7)) {
       throw ArgumentError('Sniper requires its switch and at least 7 players');
+    }
+
+    for (final issue in newRoleDeckIssues(names.length, roleCounts)) {
+      throw ArgumentError(issue, 'roleCounts');
+    }
+    for (final rule in OptionalRoleRule.values) {
+      if ((roleCounts[rule.role] ?? 0) != (rule.enabled(settings) ? 1 : 0)) {
+        throw ArgumentError('${rule.name}_count_mismatch', 'roleCounts');
+      }
     }
 
     // The seed is the caller's to mint, not the engine's.
@@ -218,30 +227,33 @@ class MatchEngine {
     return match;
   }
 
-  /// Reveal role for the current actor.
-  /// Returns a record: {Role role, List<String> teammateNames}
-  ({Role role, List<String> teammateNames}) revealFor(int seat) {
+  /// The role card for the current seat, including labelled Mafia teammates.
+  ({
+    Role role,
+    List<String> teammateNames,
+    List<({String name, Role role})> teammates,
+  })
+  revealFor(int seat) {
     if (match.currentActorSeat != seat) {
       throw StateError(
         'revealFor: seat $seat is not current actor (${match.currentActorSeat})',
       );
     }
-
-    final player = match.players[seat];
-    final role = player.role;
-
-    // The Mafia team (Mafia and Silencer) know each other from the deal, as
-    // online (`my_team`) and as the day-time card check already shows.
-    List<String> teammates = [];
-    if (role.alignment == Alignment.mafia) {
-      teammates = match.players
-          .where((p) => p.role.alignment == Alignment.mafia && p.seat != seat)
-          .map((p) => p.name)
-          .toList();
-    }
-
-    return (role: role, teammateNames: teammates);
+    final teammates = teammatesFor(seat);
+    return (
+      role: match.players[seat].role,
+      teammateNames: [for (final teammate in teammates) teammate.name],
+      teammates: teammates,
+    );
   }
+
+  /// The labelled team for an identity-checked private role card.
+  List<({String name, Role role})> teammatesFor(int seat) => [
+    if (match.players[seat].role.alignment == Alignment.mafia)
+      for (final player in match.players)
+        if (player.seat != seat && player.role.alignment == Alignment.mafia)
+          (name: player.name, role: player.role),
+  ];
 
   /// Confirm role reveal for current actor, advance to next.
   void confirmRevealed() {
@@ -316,21 +328,19 @@ class MatchEngine {
     final player = match.players[seat];
     final role = player.role;
 
-    // Build question text based on role
-    final questionText = switch (role) {
-      Role.mafia => 'Who is tonight\'s target?',
-      Role.silencer => 'Who stays silent tomorrow?',
-      Role.doctor => 'Who do you protect tonight?',
-      Role.detective => 'Whose identity do you investigate?',
-      Role.elder || Role.sniper => 'Who do you suspect is Mafia?',
-      Role.citizen => 'Who do you suspect is Mafia?',
-    };
-
-    // Get other alive players as targets
-    final targets = match.players
-        .where((p) => p.seat != seat && p.status == PlayerStatus.alive)
-        .map((p) => p.seat)
-        .toList();
+    final drawsDeadSeats = match.players.any((p) => p.role == Role.undertaker);
+    final targets = [
+      for (final target in match.players)
+        if (target.seat != seat &&
+            (drawsDeadSeats || target.status == PlayerStatus.alive))
+          target.seat,
+    ];
+    final blocksTeammates =
+        role.isPrimaryKiller ||
+        (role == Role.silencer &&
+            !match.players.any(
+              (p) => p.status == PlayerStatus.alive && p.role.isPrimaryKiller,
+            ));
 
     // Get teammate votes (only for mafia)
     final teammateVotes = <int>[];
@@ -348,22 +358,20 @@ class MatchEngine {
     return ActorTurnView(
       actorSeat: seat,
       actorRole: role,
-      questionText: questionText,
+      questionText: ActorTurnView.questionFor(role),
       targets: targets,
       teammateVotes: teammateVotes,
-      // The Mafia never choose one of their own (owner, 2026-10-01).
-      blockedTargets:
-          role.alignment == Alignment.mafia &&
-              (role == Role.mafia ||
-                  !match.players.any(
-                    (p) =>
-                        p.status == PlayerStatus.alive && p.role == Role.mafia,
-                  ))
-          ? [
-              for (final t in targets)
-                if (match.players[t].role.alignment == Alignment.mafia) t,
-            ]
-          : const [],
+      teammates: teammatesFor(seat),
+      blockedTargets: [
+        for (final target in targets)
+          if (role == Role.undertaker
+              ? !canUndertake(match, match.players[target])
+              : match.players[target].status == PlayerStatus.dead ||
+                    (blocksTeammates &&
+                        match.players[target].role.alignment ==
+                            Alignment.mafia))
+            target,
+      ],
     );
   }
 
@@ -401,6 +409,9 @@ class MatchEngine {
     required NightActionKind kind,
     required int targetSeat,
     bool useBullet = false,
+    // A resolved tool answer from the caller's rules layer. This applies
+    // only to a Detective check and never spends the Godfather mask.
+    InvestigateResult? replacementAnswer,
   }) {
     if (match.phase != GamePhase.night) {
       throw StateError('submitNightAction: not in night phase');
@@ -431,7 +442,14 @@ class MatchEngine {
     // The engine checks its own targets rather than trusting the move list
     // (as online `submit_night_action` does): the living only, and oneself
     // only through the Silencer's own seat or the Doctor's bullet.
-    if (match.players[targetSeat].status != PlayerStatus.alive) {
+    final target = match.players[targetSeat];
+    if (kind == NightActionKind.undertake) {
+      if (!canUndertake(match, target)) {
+        throw StateError(
+          'submitNightAction: undertaker must choose a previously dead seat',
+        );
+      }
+    } else if (target.status != PlayerStatus.alive) {
       throw StateError('submitNightAction: target $targetSeat is dead');
     }
     if (targetSeat == seat &&
@@ -445,7 +463,7 @@ class MatchEngine {
     // Handle based on kind
     switch (kind) {
       case NightActionKind.mafiaVote:
-        if (player.role != Role.mafia) {
+        if (!player.role.isPrimaryKiller) {
           throw StateError('submitNightAction: non-mafia cannot mafiaVote');
         }
         if (match.players[targetSeat].role.alignment == Alignment.mafia) {
@@ -470,7 +488,7 @@ class MatchEngine {
           throw StateError('submitNightAction: non-silencer cannot silence');
         }
         final hasLivingKiller = match.players.any(
-          (p) => p.status == PlayerStatus.alive && p.role == Role.mafia,
+          (p) => p.status == PlayerStatus.alive && p.role.isPrimaryKiller,
         );
         if (hasLivingKiller) {
           if (useBullet) _spendBullet(seat: seat, now: now, phaseRef: phaseRef);
@@ -554,12 +572,25 @@ class MatchEngine {
         }
         if (useBullet) _spendBullet(seat: seat, now: now, phaseRef: phaseRef);
 
-        // Get the exact role of the target
-        final targetRole = match.players[targetSeat].role;
-        result = InvestigateResult(
-          targetSeat: targetSeat,
-          revealedRole: targetRole,
-        );
+        if (replacementAnswer != null &&
+            replacementAnswer.targetSeat != targetSeat) {
+          throw ArgumentError(
+            'Replacement answer must refer to the investigated seat',
+          );
+        }
+        final masked =
+            replacementAnswer == null &&
+            target.role == Role.godfather &&
+            !match.eventLog.whereType<InvestigateCast>().any(
+              (event) =>
+                  event.targetSeat == targetSeat && !event.answerReplaced,
+            );
+        result =
+            replacementAnswer ??
+            InvestigateResult(
+              targetSeat: targetSeat,
+              revealedRole: masked ? Role.citizen : target.role,
+            );
 
         match = match.copyWith(
           eventLog: [
@@ -569,15 +600,40 @@ class MatchEngine {
               phaseRef: phaseRef,
               actorSeat: seat,
               targetSeat: targetSeat,
+              answerReplaced: replacementAnswer != null,
             ),
           ],
         );
         break;
 
+      case NightActionKind.guard:
+      case NightActionKind.undertake:
+        if (player.role.nightAction != kind) {
+          throw StateError('submitNightAction: role cannot ${kind.name}');
+        }
+        if (useBullet) _spendBullet(seat: seat, now: now, phaseRef: phaseRef);
+        match = match.copyWith(
+          eventLog: [
+            ...match.eventLog,
+            RoleNightTargetCast(
+              at: now,
+              phaseRef: phaseRef,
+              kind: kind,
+              actorSeat: seat,
+              targetSeat: targetSeat,
+            ),
+          ],
+        );
+        if (kind == NightActionKind.undertake) {
+          result = InvestigateResult(
+            targetSeat: targetSeat,
+            revealedRole: target.role,
+          );
+        }
+        break;
+
       case NightActionKind.suspect:
-        if (player.role != Role.citizen &&
-            player.role != Role.elder &&
-            player.role != Role.sniper) {
+        if (player.role.nightAction != NightActionKind.suspect) {
           throw StateError('submitNightAction: role cannot suspect');
         }
         if (useBullet) _spendBullet(seat: seat, now: now, phaseRef: phaseRef);
@@ -770,13 +826,17 @@ class MatchEngine {
   }
 
   /// Resolve the night: tally mafia votes, apply doctor protect, update match.
-  MorningReport resolveNight() {
+  MorningReport resolveNight({Set<int> lockedSeats = const {}}) {
     if (match.phase != GamePhase.nightResolving) {
       throw StateError('resolveNight: not in nightResolving phase');
     }
 
     final now = clock();
-    final resolution = NightResolver.resolveNight(match: match, now: now);
+    final resolution = NightResolver.resolveNight(
+      match: match,
+      now: now,
+      lockedSeats: lockedSeats,
+    );
     var report = resolution.report;
 
     // Update players if there's a victim
@@ -1349,7 +1409,7 @@ class MatchEngine {
   }
 
   /// Resolve day votes and eliminate someone (or not).
-  DayVoteResult resolveDayVote() {
+  DayVoteResult resolveDayVote({Set<int> doubledVoters = const {}}) {
     if (match.phase != GamePhase.voteResolving) {
       throw StateError('resolveDayVote: not in voteResolving phase');
     }
@@ -1364,7 +1424,10 @@ class MatchEngine {
           event.round == round) {
         final target = event.targetSeat;
         if (target != null) {
-          tally[target] = (tally[target] ?? 0) + voteWeightFor(event.voterSeat);
+          final weight = voteWeightFor(event.voterSeat);
+          tally[target] =
+              (tally[target] ?? 0) +
+              (doubledVoters.contains(event.voterSeat) ? 2 * weight : weight);
         }
       }
     }
@@ -1477,6 +1540,9 @@ class MatchEngine {
     );
 
     _voidWhispersTo(eliminatedSeat, now);
+    if (WinChecker.jesterVotedOut(match)) {
+      _finish(Alignment.mafia, outcomeReason: 'jester');
+    }
 
     assertMatchInvariants(match, 'resolveDayVote (elimination)');
     return DayVoteResult(
@@ -1495,7 +1561,10 @@ class MatchEngine {
     final result = WinChecker.checkWin(match);
 
     if (result != null) {
-      _finish(result);
+      _finish(
+        result,
+        outcomeReason: WinChecker.jesterVotedOut(match) ? 'jester' : null,
+      );
       assertMatchInvariants(match, 'winCheck (match over)');
       return result;
     }
@@ -1548,11 +1617,15 @@ class MatchEngine {
   }
 
   /// Ends the match with [winner] from whatever phase it is in.
-  void _finish(Alignment winner) {
+  void _finish(Alignment winner, {String? outcomeReason}) {
     final now = clock();
     match = match.copyWith(
       phase: GamePhase.result,
-      outcome: MatchOutcome(winner: winner, completedAt: now),
+      outcome: MatchOutcome(
+        winner: winner,
+        completedAt: now,
+        outcomeReason: outcomeReason,
+      ),
       eventLog: [
         ...match.eventLog,
         WinReached(

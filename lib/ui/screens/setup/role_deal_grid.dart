@@ -60,13 +60,16 @@ class RoleDealSpec {
 
 /// The card face for [role].
 String roleFace(Role role) => switch (role) {
-  Role.mafia => AppImages.cardFaceMafia,
+  Role.mafia || Role.godfather => AppImages.cardFaceMafia,
   Role.silencer => AppImages.cardFaceSilencer,
   Role.detective => AppImages.cardFaceDetective,
   Role.doctor => AppImages.cardFaceDoctor,
   Role.elder => AppImages.cardFaceElder,
   Role.sniper => AppImages.cardFaceSniper,
-  Role.citizen => AppImages.cardFaceCitizen,
+  Role.citizen ||
+  Role.jester ||
+  Role.guard ||
+  Role.undertaker => AppImages.cardFaceCitizen,
 };
 
 class RoleDealGrid extends StatelessWidget {

@@ -73,7 +73,9 @@ void main() {
       // tiles' 12. That one glyph is a known, reported deviation from the
       // exact balance above (the copy is fixed by the brief); this pins it so
       // the gap cannot grow unnoticed.
-      final expected = inkLength(EngineCopy.nightSpecial(arStrings, Role.mafia));
+      final expected = inkLength(
+        EngineCopy.nightSpecial(arStrings, Role.mafia),
+      );
       final reveal = inkLength(
         EngineCopy.nightSpecial(arStrings, Role.elder, elderReveals: true),
       );
@@ -94,27 +96,33 @@ void main() {
       }
     });
 
-    test('the prompts are still four distinct questions', () {
-      // Equal length must not have been achieved by making them all the same
-      // sentence: the player has to be asked the question their role answers.
-      // The one exception is the Elder, who has no night move and is asked
-      // the Citizen's question word for word (owner, 2026-10-29).
+    test('each night prompt is distinct except for the specified reuse', () {
+      const sharedCopy = {
+        Role.elder: Role.citizen,
+        Role.jester: Role.citizen,
+        Role.godfather: Role.mafia,
+        // The Guard and Undertaker use the Citizen screen until step 3.
+        Role.guard: Role.citizen,
+        Role.undertaker: Role.citizen,
+      };
       final prompts = {
         for (final role in Role.values) EngineCopy.nightPrompt(arStrings, role),
       };
-      expect(prompts, hasLength(Role.values.length - 1));
-      expect(
-        EngineCopy.nightPrompt(arStrings, Role.elder),
-        EngineCopy.nightPrompt(arStrings, Role.citizen),
-      );
-      expect(
-        EngineCopy.nightLine(arStrings, Role.elder),
-        EngineCopy.nightLine(arStrings, Role.citizen),
-      );
-      expect(
-        EngineCopy.nightSpecial(arStrings, Role.elder),
-        EngineCopy.nightSpecial(arStrings, Role.citizen),
-      );
+      expect(prompts, hasLength(Role.values.length - sharedCopy.length));
+      for (final MapEntry(key: role, value: source) in sharedCopy.entries) {
+        expect(
+          EngineCopy.nightPrompt(arStrings, role),
+          EngineCopy.nightPrompt(arStrings, source),
+        );
+        expect(
+          EngineCopy.nightLine(arStrings, role),
+          EngineCopy.nightLine(arStrings, source),
+        );
+        expect(
+          EngineCopy.nightSpecial(arStrings, role),
+          EngineCopy.nightSpecial(arStrings, source),
+        );
+      }
     });
 
     test('no prompt names any role', () {

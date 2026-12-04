@@ -28,6 +28,8 @@ import 'package:mafia_master/engine/match_engine.dart';
 import 'package:mafia_master/engine/models/enums.dart';
 import 'package:mafia_master/engine/models/match.dart';
 import 'package:mafia_master/engine/models/match_settings.dart';
+import 'package:mafia_master/engine/models/timeline_event.dart';
+import 'package:mafia_master/engine/optional_roles.dart';
 
 /// How one fuzzed match ended.
 class FuzzOutcome {
@@ -93,18 +95,40 @@ FuzzOutcome runFuzzedMatch(
   int seed, {
   bool recordTrail = false,
   bool boughtRoles = false,
+  bool newRoles = false,
+  int? fixedPlayers,
+  Map<Role, int>? fixedCounts,
+  MatchSettings? fixedSettings,
+  bool checkEveryMove = true,
+  int moveLimit = kStallGuard,
   void Function(Match state)? onState,
+  void Function(Match state, NightActionMove move, InvestigateResult answer)?
+  onNightAnswer,
 }) {
   final rng = Random(seed);
-  final playerCount = 5 + rng.nextInt(11); // 5..15
+  final playerCount = fixedPlayers ?? 5 + rng.nextInt(11); // 5..15
   final engine = MatchEngine(clock: Clocks.monotonic());
   final trail = <String>[];
 
   try {
-    var counts = _randomValidConfig(playerCount, rng);
-    var settings = _randomSettings(rng);
+    var counts = fixedCounts ?? _randomValidConfig(playerCount, rng);
+    var settings = fixedSettings ?? _randomSettings(rng);
     if (boughtRoles) {
       (counts, settings) = _withBoughtRoles(counts, settings, playerCount, rng);
+    }
+    if (newRoles) {
+      final candidate = settings.copyWith(
+        jesterEnabled: rng.nextBool(),
+        godfatherEnabled: rng.nextBool(),
+        guardEnabled: rng.nextBool(),
+        undertakerEnabled: rng.nextBool(),
+      );
+      final replaced = replaceOptionalRoles(counts, candidate);
+      if (replaced != null &&
+          newRoleDeckIssues(playerCount, replaced).isEmpty) {
+        counts = replaced;
+        settings = candidate;
+      }
     }
     engine.start(
       names: _names(playerCount),
@@ -163,7 +187,13 @@ FuzzOutcome runFuzzedMatch(
     if (recordTrail) trail.add('${engine.match.phase.name}: $move');
 
     try {
-      move.apply(engine);
+      if (onNightAnswer != null && move is NightActionMove) {
+        final beforeAction = engine.match;
+        final answer = move.apply(engine);
+        if (answer != null) onNightAnswer(beforeAction, move, answer);
+      } else {
+        move.apply(engine);
+      }
     } catch (e) {
       return FuzzOutcome(
         seed: seed,
@@ -181,7 +211,9 @@ FuzzOutcome runFuzzedMatch(
     // Doc 11 §0: after *every* state mutation, not once per match. Checked
     // directly rather than through the `assert` the engine uses, because the
     // harness wants the list of what broke.
-    final violations = checkMatchInvariants(engine.match);
+    final violations = checkEveryMove
+        ? checkMatchInvariants(engine.match)
+        : const <String>[];
     if (violations.isNotEmpty) {
       return FuzzOutcome(
         seed: seed,
@@ -194,7 +226,7 @@ FuzzOutcome runFuzzedMatch(
       );
     }
 
-    if (moves > kStallGuard) {
+    if (moves > moveLimit) {
       return FuzzOutcome(
         seed: seed,
         playerCount: playerCount,
@@ -202,7 +234,7 @@ FuzzOutcome runFuzzedMatch(
         trail: trail,
         finished: engine.match,
         failure:
-            'did not terminate within $kStallGuard moves — '
+            'did not terminate within $moveLimit moves — '
             'stuck in ${engine.match.phase.name} on day '
             '${engine.match.dayNumber} with ${_aliveCount(engine)} alive',
       );

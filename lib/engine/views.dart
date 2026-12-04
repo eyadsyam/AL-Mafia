@@ -138,8 +138,9 @@ class ActorTurnView {
   final int actorSeat;
   final Role actorRole;
   final String questionText;
-  final List<int> targets; // seats of other alive players
+  final List<int> targets; // seats to draw, including disabled tiles
   final List<int> teammateVotes; // mafia votes this night (empty for non-mafia)
+  final List<({String name, Role role})> teammates;
 
   /// Seats in [targets] that are drawn but may not be chosen: a Mafioso's
   /// fellow Mafia. Kept in [targets] so the grid has the same number of tiles
@@ -153,7 +154,21 @@ class ActorTurnView {
     required this.targets,
     required this.teammateVotes,
     this.blockedTargets = const [],
+    this.teammates = const [],
   });
+
+  static String questionFor(Role role) => switch (role) {
+    Role.mafia || Role.godfather => "Who is tonight's target?",
+    Role.silencer => 'Who stays silent tomorrow?',
+    Role.doctor => 'Who do you protect tonight?',
+    Role.detective => 'Whose identity do you investigate?',
+    Role.guard => 'Who do you guard tonight?',
+    Role.undertaker => 'Whose role do you uncover tonight?',
+    Role.elder ||
+    Role.sniper ||
+    Role.citizen ||
+    Role.jester => 'Who do you suspect is Mafia?',
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -165,7 +180,8 @@ class ActorTurnView {
           questionText == other.questionText &&
           targets == other.targets &&
           teammateVotes == other.teammateVotes &&
-          blockedTargets == other.blockedTargets;
+          blockedTargets == other.blockedTargets &&
+          teammates == other.teammates;
 
   @override
   int get hashCode =>
@@ -189,6 +205,8 @@ class PublicMatchView {
   final MorningReport? morningReport;
   final VoteTally? lastTally;
   final MatchOutcome? outcome;
+
+  String? get outcomeReason => outcome?.outcomeReason;
 
   const PublicMatchView({
     required this.phase,

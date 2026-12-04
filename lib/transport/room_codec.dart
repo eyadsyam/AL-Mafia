@@ -70,6 +70,10 @@ String phaseToServer(GamePhase phase) => switch (phase) {
 
 Role? roleFromServer(String? role) => switch (role) {
   'mafia' => Role.mafia,
+  'jester' => Role.jester,
+  'godfather' => Role.godfather,
+  'guard' => Role.guard,
+  'undertaker' => Role.undertaker,
   'silencer' => Role.silencer,
   'doctor' => Role.doctor,
   'detective' => Role.detective,
@@ -94,6 +98,8 @@ String nightActionToServer(NightActionKind kind) => switch (kind) {
   NightActionKind.protect => 'protect',
   NightActionKind.investigate => 'investigate',
   NightActionKind.suspect => 'suspect',
+  NightActionKind.guard => 'guard',
+  NightActionKind.undertake => 'undertake',
 };
 
 TraceResult? traceFromJson(Object? value) {
@@ -480,6 +486,10 @@ MatchSettings settingsFromJson(Object? value) {
     silencerEnabled: value['silencerEnabled'] as bool?,
     elderEnabled: value['elderEnabled'] as bool?,
     sniperEnabled: value['sniperEnabled'] as bool?,
+    jesterEnabled: value['jesterEnabled'] as bool?,
+    godfatherEnabled: value['godfatherEnabled'] as bool?,
+    guardEnabled: value['guardEnabled'] as bool?,
+    undertakerEnabled: value['undertakerEnabled'] as bool?,
     revealWhisperContent: value['revealWhisperContent'] as bool?,
     dayTieRule: switch (value['dayTieRule']) {
       'revote' => DayTieRule.revote,
@@ -515,7 +525,16 @@ MatchOutcome? _outcome(Map<String, dynamic> data, RoomState state) {
     _ => null,
   };
   if (winner == null) return null;
-  return MatchOutcome(winner: winner, completedAt: state.serverNow);
+  return MatchOutcome(
+    winner: winner,
+    completedAt: state.serverNow,
+    outcomeReason:
+        state.phase == 'result' &&
+            winner == Alignment.mafia &&
+            data['outcomeReason'] == 'jester'
+        ? 'jester'
+        : null,
+  );
 }
 
 /// The night turn, built for one client out of its own role and the roster.
@@ -544,14 +563,7 @@ ActorTurnView? turnFor({
   ]..sort();
   if (targets.isEmpty) return null;
 
-  final questionText = switch (role) {
-    Role.mafia => 'Who is tonight\'s target?',
-    Role.silencer => 'Who stays silent tomorrow?',
-    Role.doctor => 'Who do you protect tonight?',
-    Role.detective => 'Whose identity do you investigate?',
-    Role.elder || Role.sniper => 'Who do you suspect is Mafia?',
-    Role.citizen => 'Who do you suspect is Mafia?',
-  };
+  final questionText = ActorTurnView.questionFor(role);
 
   return ActorTurnView(
     actorSeat: seat,

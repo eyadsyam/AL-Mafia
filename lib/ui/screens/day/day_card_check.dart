@@ -37,13 +37,16 @@ class _DayCardCheckScreenState extends State<_DayCardCheckScreen> {
   }
 
   String _face(Role role) => switch (role) {
-    Role.mafia => AppImages.cardFaceMafia,
+    Role.mafia || Role.godfather => AppImages.cardFaceMafia,
     Role.silencer => AppImages.cardFaceSilencer,
     Role.doctor => AppImages.cardFaceDoctor,
     Role.detective => AppImages.cardFaceDetective,
     Role.elder => AppImages.cardFaceElder,
     Role.sniper => AppImages.cardFaceSniper,
-    Role.citizen => AppImages.cardFaceCitizen,
+    Role.citizen ||
+    Role.jester ||
+    Role.guard ||
+    Role.undertaker => AppImages.cardFaceCitizen,
   };
 
   @override

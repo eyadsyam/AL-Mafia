@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../engine/models/enums.dart'
-    show Role, NightActionKind, PlayerStatus;
+    show Role, RoleNightAction, NightActionKind, PlayerStatus;
 import '../../l10n_ext.dart';
 import '../../widgets/night_grid.dart';
 import '../../widgets/turn_shell.dart';
@@ -31,22 +31,7 @@ const int nightPromptInkLength = 19;
 
 /// The night action a role submits. One-to-one with [Role]; no branching beyond
 /// this mapping exists anywhere in the night UI.
-NightActionKind nightActionFor(Role role) {
-  switch (role) {
-    case Role.mafia:
-      return NightActionKind.mafiaVote;
-    case Role.silencer:
-      return NightActionKind.silence;
-    case Role.doctor:
-      return NightActionKind.protect;
-    case Role.detective:
-      return NightActionKind.investigate;
-    case Role.elder:
-    case Role.sniper:
-    case Role.citizen:
-      return NightActionKind.suspect;
-  }
-}
+NightActionKind nightActionFor(Role role) => role.nightAction;
 
 /// The in-hand night turn.
 ///
@@ -166,7 +151,11 @@ class NightActionScreen extends ConsumerWidget {
       else
         NightChoice(
           seat: NightChoice.skipSeat,
-          label: EngineCopy.nightSpecial(l10n, role, elderReveals: elderReveals),
+          label: EngineCopy.nightSpecial(
+            l10n,
+            role,
+            elderReveals: elderReveals,
+          ),
           special: true,
           // Only the Mafia's costs anything. The Detective's and the
           // Citizen's are ordinary skips and are available every night.

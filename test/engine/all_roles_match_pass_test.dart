@@ -15,6 +15,7 @@ void main() {
       final run = runFuzzedMatch(
         seed,
         boughtRoles: true,
+        newRoles: true,
         onState: (match) => phases.add(match.phase),
       );
       expect(run.ok, isTrue, reason: run.toString());
