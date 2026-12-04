@@ -1535,6 +1535,11 @@ class MatchEngine {
           phaseRef: PhaseRef(phase: GamePhase.voting, number: match.dayNumber),
           eliminatedSeat: eliminatedSeat,
           tally: tally,
+          livingSeatsAtVote: match.settings.jesterRequiresMajority
+              ? match.players
+                    .where((p) => p.status == PlayerStatus.alive)
+                    .length
+              : null,
         ),
       ],
     );

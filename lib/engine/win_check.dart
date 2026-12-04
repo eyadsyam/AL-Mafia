@@ -28,16 +28,23 @@ class WinChecker {
       jesterVotedOut(match) ? Alignment.mafia : outcomeFor(match.players);
 
   static bool jesterVotedOut(Match match) {
+    final settings = match.settings;
+    if (settings.jesterWinFromDayTwo && match.dayNumber < 2) return false;
     if (!match.players.any(
       (p) => p.role == Role.jester && p.status == PlayerStatus.dead,
     )) {
       return false;
     }
-    return match.eventLog.whereType<DayResolved>().any(
-      (vote) =>
-          vote.phaseRef.number == match.dayNumber &&
-          match.players[vote.eliminatedSeat].role == Role.jester,
-    );
+    return match.eventLog.whereType<DayResolved>().any((vote) {
+      if (vote.phaseRef.number != match.dayNumber ||
+          match.players[vote.eliminatedSeat].role != Role.jester) {
+        return false;
+      }
+      if (!settings.jesterRequiresMajority) return true;
+      final living = vote.livingSeatsAtVote;
+      return living != null &&
+          2 * (vote.tally[vote.eliminatedSeat] ?? 0) > living;
+    });
   }
 
   /// The winner for a roster without a Jester verdict.

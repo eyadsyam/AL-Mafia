@@ -1,5 +1,6 @@
 /// Doc 13 policy grid for Doc 19's replacement roles. Run from the repository
 /// root with Dart, or compile to a native executable for the full sweep.
+/// Pass `--jester-levers 2000` to reproduce the fixed-sample follow-up.
 library;
 
 import 'dart:io';
@@ -28,6 +29,34 @@ const scenarios = [
       godfatherEnabled: true,
       guardEnabled: true,
       undertakerEnabled: true,
+    ),
+  ),
+];
+
+const jesterLeverScenarios = [
+  (label: baseline, flags: MatchSettings()),
+  (
+    label: 'A. Strict majority',
+    flags: MatchSettings(jesterEnabled: true, jesterRequiresMajority: true),
+  ),
+  (
+    label: 'B. From Day 2',
+    flags: MatchSettings(jesterEnabled: true, jesterWinFromDayTwo: true),
+  ),
+  (
+    label: 'A+B. Strict majority from Day 2',
+    flags: MatchSettings(
+      jesterEnabled: true,
+      jesterRequiresMajority: true,
+      jesterWinFromDayTwo: true,
+    ),
+  ),
+  (
+    label: 'Guard + Undertaker + Godfather',
+    flags: MatchSettings(
+      guardEnabled: true,
+      undertakerEnabled: true,
+      godfatherEnabled: true,
     ),
   ),
 ];
@@ -67,9 +96,11 @@ Map<Role, int>? pairedDeck(Map<Role, int> base, MatchSettings flags) {
   };
 }
 
-Map<Cell, Deck> eligibleDecks() {
+Map<Cell, Deck> eligibleDecks({
+  List<({String label, MatchSettings flags})> grid = scenarios,
+}) {
   final eligible = <Cell, Deck>{};
-  for (final (:label, :flags) in scenarios) {
+  for (final (:label, :flags) in grid) {
     for (var players = 5; players <= 30; players++) {
       for (final preset in MatchPreset.values) {
         if (!preset.availableFor(players)) continue;
@@ -83,6 +114,8 @@ Map<Cell, Deck> eligibleDecks() {
         }
         final settings = preset.settings.copyWith(
           jesterEnabled: flags.jesterEnabled,
+          jesterRequiresMajority: flags.jesterRequiresMajority,
+          jesterWinFromDayTwo: flags.jesterWinFromDayTwo,
           godfatherEnabled: flags.godfatherEnabled,
           guardEnabled: flags.guardEnabled,
           undertakerEnabled: flags.undertakerEnabled,
@@ -132,22 +165,47 @@ Map<Cell, Tally> readCheckpoint(File checkpoint, int perPolicy) {
 void main(List<String> args) {
   final reportOnly = args.contains('--report-only');
   final refine = args.contains('--refine');
+  final jesterLevers = args.contains('--jester-levers');
+  if (jesterLevers && refine) {
+    throw ArgumentError('The Jester lever grid uses fixed sample sizes.');
+  }
   final requested = args.where(
-    (argument) => argument != '--report-only' && argument != '--refine',
+    (argument) =>
+        !['--report-only', '--refine', '--jester-levers'].contains(argument),
   );
   final runs = requested.isEmpty ? 2000 : int.parse(requested.single);
   if (runs < 2 || runs.isOdd) {
     throw ArgumentError.value(runs, 'even sample count');
   }
   final perPolicy = runs ~/ 2;
-  final checkpoint = File('.dart_tool/p4_doc13_stratified_$runs.csv');
-  final eligible = eligibleDecks();
+  final baselineCheckpoint = File('.dart_tool/p4_doc13_stratified_$runs.csv');
+  final checkpoint = jesterLevers
+      ? File('.dart_tool/p4_jester_levers_$runs.csv')
+      : baselineCheckpoint;
+  final grid = jesterLevers ? jesterLeverScenarios : scenarios;
+  final eligible = eligibleDecks(grid: grid);
   final counts = readCheckpoint(checkpoint, perPolicy);
+  if (jesterLevers) {
+    for (final MapEntry(key: cell, value: tally) in readCheckpoint(
+      baselineCheckpoint,
+      perPolicy,
+    ).entries) {
+      if (cell.scenario == baseline && tally.perPolicy == perPolicy) {
+        counts.putIfAbsent(cell, () => tally);
+      }
+    }
+  }
   if (!eligible.keys.toSet().containsAll(counts.keys) ||
       counts.keys.any((cell) => !counts.containsKey(baselineFor(cell)))) {
     throw StateError('Checkpoint does not match the paired grid');
   }
-  void publish() => writeReport(eligible.keys.toSet(), counts, runs);
+  void publish() => writeReport(
+    eligible.keys.toSet(),
+    counts,
+    runs,
+    grid: grid,
+    jesterLevers: jesterLevers,
+  );
   publish();
   if (reportOnly) return;
 
@@ -243,15 +301,25 @@ String cellText(Cell cell, Set<Cell> eligible, Map<Cell, Tally> counts) {
       'Δ ${points(delta(tally, base))} pp$flag';
 }
 
-void writeReport(Set<Cell> eligible, Map<Cell, Tally> counts, int runs) {
+void writeReport(
+  Set<Cell> eligible,
+  Map<Cell, Tally> counts,
+  int runs, {
+  List<({String label, MatchSettings flags})> grid = scenarios,
+  bool jesterLevers = false,
+}) {
   final played = counts.values.fold(0, (sum, tally) => sum + matches(tally));
   final bases = counts.entries.where((row) => row.key.scenario == baseline);
+  final title = jesterLevers ? 'P4 Jester rule levers' : 'P4 role balance';
+  final sampling = jesterLevers
+      ? 'Each cell uses a fixed sample. Naive uses seeds 0 through ${runs ~/ 2 - 1} and Trace uses seeds ${runs ~/ 2} through ${runs - 1}. The controls use the same preset decks and seed policy as the preceding Doc 13 run (9a1b0883). A uses the weighted tally for the deciding ballot and the living-seat count before elimination. B uses the day number, including during a revote. A+B requires both.'
+      : 'With refinement enabled, treatment cells within 2 pp of either Δ threshold in the initial grid receive 500 extra matches on disjoint seeds. The table gives the actual n, and every Δ uses the displayed baseline.';
   final out = StringBuffer('''
-# P4 role balance with the Doc 13 harness
+# $title with the Doc 13 harness
 
 $played matches across ${counts.length} of ${eligible.length} eligible cells. The initial grid uses $runs matches per cell, split evenly between Naive and Trace. The two policies use disjoint seed ranges and share the harness's existing Mafia policy. Each policy reuses its seed range across initial cells so role decks pair with their own baseline. Deck order preserves the seeded Mafia seats in those pairs. The grid uses the Dart engine's preset rules for sizes 5–30, with the existing online seat cap at 15.
 
-With refinement enabled, treatment cells within 2 pp of either Δ threshold in the initial grid receive 500 extra matches on disjoint seeds. The table gives the actual n, and every Δ uses the displayed baseline.
+$sampling
 
 Cells report Mafia win rate, 95% Wilson interval, sample size, and Δ from the matching baseline in percentage points. † means |Δ| > 5 pp, ‡ means |Δ| > 8 pp, and ⚑ means the baseline falls outside 40–55%. Estimates describe these simulated policies.
 
@@ -291,7 +359,7 @@ Each minimum starts a continuous run of eligible sizes through 30 with |Δ| ≤ 
 
 | Scenario | Preset | Minimum | Δ range | Mean Δ |
 |---|---|---:|---:|---:|''');
-  for (final (:label, flags: _) in scenarios.skip(1)) {
+  for (final (:label, flags: _) in grid.skip(1)) {
     for (final preset in MatchPreset.values) {
       final cells = eligible.where(
         (c) => c.scenario == label && c.preset == preset,
@@ -320,7 +388,28 @@ Each minimum starts a continuous run of eligible sizes through 30 with |Δ| ≤ 
     }
   }
 
-  for (final (:label, flags: _) in scenarios) {
+  if (jesterLevers && counts.length == eligible.length) {
+    out.writeln('''
+
+## Across all eligible cells
+
+| Scenario | Cells | Δ range | Mean Δ |
+|---|---:|---:|---:|''');
+    for (final (:label, flags: _) in grid.skip(1)) {
+      final values = [
+        for (final cell in eligible)
+          if (cell.scenario == label)
+            delta(counts[cell]!, counts[baselineFor(cell)]!),
+      ];
+      out.writeln(
+        '| $label | ${values.length} | '
+        '${points(values.reduce(min))} to ${points(values.reduce(max))} pp | '
+        '${points(values.reduce((a, b) => a + b) / values.length)} pp |',
+      );
+    }
+  }
+
+  for (final (:label, flags: _) in grid) {
     out.writeln('''
 
 ## $label
@@ -339,7 +428,11 @@ Each minimum starts a continuous run of eligible sizes through 30 with |Δ| ≤ 
       out.writeln('| $size | ${row.join(' | ')} |');
     }
   }
-  final file = File('build/review/role_balance.md');
+  final file = File(
+    jesterLevers
+        ? 'build/review/role_balance_jester_levers.md'
+        : 'build/review/role_balance.md',
+  );
   file.parent.createSync(recursive: true);
   file.writeAsStringSync(out.toString());
 }

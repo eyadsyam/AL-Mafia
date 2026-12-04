@@ -904,9 +904,136 @@ void main() {
       expect(engine.match.outcome?.outcomeReason, 'jester');
     }
   });
+
+  group('Jester win options', () {
+    test('the majority uses weighted votes on the deciding ballot', () {
+      final engine = votingTable(DayTieRule.noElimination, dead: {6});
+      engine.match = engine.match.copyWith(
+        settings: engine.match.settings.copyWith(jesterRequiresMajority: true),
+      );
+      engine.revealElder(0);
+      vote(engine, [1, null, 1, null, null, null]);
+      final result = engine.resolveDayVote();
+      expect(result.tally?[1], 4);
+      expect(engine.match.outcome?.outcomeReason, 'jester');
+    });
+
+    test('the majority excludes votes from the first ballot of a revote', () {
+      final engine = votingTable(DayTieRule.revote, dead: {6});
+      engine.match = engine.match.copyWith(
+        settings: engine.match.settings.copyWith(jesterRequiresMajority: true),
+      );
+      vote(engine, [1, 2, 1, 2, null, null]);
+      expect(engine.resolveDayVote().tie, isTrue);
+      vote(engine, [1, 2, 1, 1, null, null]);
+      final result = engine.resolveDayVote();
+      expect(result.tally?[1], 3);
+      expect(result.eliminatedSeat, 1);
+      expect(engine.winCheck(), isNull);
+    });
+
+    const cases = [
+      (
+        name: 'majority off at exactly half',
+        strict: false,
+        dayTwo: false,
+        day: 1,
+        support: 3,
+        wins: true,
+      ),
+      (
+        name: 'majority on at exactly half',
+        strict: true,
+        dayTwo: false,
+        day: 1,
+        support: 3,
+        wins: false,
+      ),
+      (
+        name: 'majority on above half',
+        strict: true,
+        dayTwo: false,
+        day: 1,
+        support: 4,
+        wins: true,
+      ),
+      (
+        name: 'Day 2 rule blocks Day 1',
+        strict: false,
+        dayTwo: true,
+        day: 1,
+        support: 4,
+        wins: false,
+      ),
+      (
+        name: 'Day 2 rule allows Day 2',
+        strict: false,
+        dayTwo: true,
+        day: 2,
+        support: 1,
+        wins: true,
+      ),
+      (
+        name: 'both rules block Day 1 with a majority',
+        strict: true,
+        dayTwo: true,
+        day: 1,
+        support: 4,
+        wins: false,
+      ),
+      (
+        name: 'both rules block exactly half on Day 2',
+        strict: true,
+        dayTwo: true,
+        day: 2,
+        support: 3,
+        wins: false,
+      ),
+      (
+        name: 'both rules allow a majority on Day 2',
+        strict: true,
+        dayTwo: true,
+        day: 2,
+        support: 4,
+        wins: true,
+      ),
+    ];
+
+    for (final (:name, :strict, :dayTwo, :day, :support, :wins) in cases) {
+      test(name, () {
+        final engine = votingTable(DayTieRule.noElimination, dead: {6});
+        engine.match = engine.match.copyWith(
+          dayNumber: day,
+          settings: engine.match.settings.copyWith(
+            jesterRequiresMajority: strict,
+            jesterWinFromDayTwo: dayTwo,
+          ),
+        );
+        // Six living seats, with the rest abstaining.
+        const supporters = [0, 2, 3, 4, 5];
+        vote(engine, [
+          for (var seat = 0; seat < 6; seat++)
+            supporters.take(support).contains(seat) ? 1 : null,
+        ]);
+        expect(engine.resolveDayVote().eliminatedSeat, 1);
+        expect(engine.match.players[1].status, PlayerStatus.dead);
+        expect(engine.match.phase, wins ? GamePhase.result : GamePhase.reveal);
+        expect(engine.match.outcome?.outcomeReason, wins ? 'jester' : null);
+
+        final restored = MatchCodec.decode(MatchCodec.encode(engine.match));
+        expect(restored, engine.match);
+        if (!wins) {
+          engine.match = restored;
+          engine.removePlayer(5);
+          expect(engine.winCheck(), isNull);
+          expect(engine.match.phase, GamePhase.preNightLobby);
+        }
+      });
+    }
+  });
 }
 
-MatchEngine votingTable(DayTieRule rule) {
+MatchEngine votingTable(DayTieRule rule, {Set<int> dead = const {}}) {
   final engine = table([
     Role.elder,
     Role.jester,
@@ -915,7 +1042,7 @@ MatchEngine votingTable(DayTieRule rule) {
     Role.citizen,
     Role.citizen,
     Role.citizen,
-  ]);
+  ], dead: dead);
   engine.match = engine.match.copyWith(
     phase: GamePhase.voting,
     settings: MatchSettings(

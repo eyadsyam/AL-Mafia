@@ -19,7 +19,7 @@ Setting switches: `jesterEnabled`, `godfatherEnabled`, `guardEnabled` and `under
 
 | Rule | Value |
 |---|---|
-| Minimum players (fixed by the §9 run, 2026-12-04) | الحارس 6, التُّربي 6, العرّاب 11. المهرج: held, see §9 (his switch stays off and he stays out of the catalog) |
+| Minimum players (fixed by the §9 run, 2026-12-04) | الحارس 6, التُّربي 6, العرّاب 11; all three together 14. المهرج: held out of this update, see §9 (switch off, no server, UI or catalog work) |
 | Mafia-team seats | `mafia` + `silencer` + `godfather` + `jester` |
 | Special Mafia seats | `silencer`, `godfather` and `jester` each replace one plain Mafia seat |
 | Killer present | at least one seat must be `mafia` or `godfather` |
@@ -160,3 +160,5 @@ The target is 40–55% with the role in, and never outside 35–60%. A role's mi
 - العرّاب: 11 fast, 10 classic, 9 brutal; one minimum of 11 for all presets. Mean Δ about +1.5.
 - المهرج: no size qualifies. He raises the Mafia win rate by about 19 points on average and up to 37. He stays held until a rule lever brings him inside |Δ| ≤ 5; the levers under test are a strict majority of living seats to vote him out, and his win counting only from Day 2.
 - All four together: +7 to +38 at every size, driven by the Jester.
+
+**Jester levers (2026-12-04, `build/review/role_balance_jester_levers.md`).** Both are engine options, off by default. A (strict majority of living seats) changed nothing: mean Δ +19. B (win counts from Day 2) brought the mean to +8 but swings from −19 to +26, and A+B equals B. No lever passes, so the Jester is held out of this update. Guard + Undertaker + Godfather together stay within |Δ| ≤ 5 from 14 fast, 13 classic, 12 brutal; the deck rule uses 14.

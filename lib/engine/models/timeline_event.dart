@@ -597,11 +597,15 @@ class DayResolved extends TimelineEvent {
   final int eliminatedSeat;
   final Map<int, int> tally; // targetSeat -> vote count
 
+  /// Living seats before the elimination, saved when the majority rule is on.
+  final int? livingSeatsAtVote;
+
   const DayResolved({
     required super.at,
     required super.phaseRef,
     required this.eliminatedSeat,
     required this.tally,
+    this.livingSeatsAtVote,
   });
 
   /// Entry-wise map comparison — `Map` is identity-equal, which would make a
@@ -623,6 +627,7 @@ class DayResolved extends TimelineEvent {
           at == other.at &&
           phaseRef == other.phaseRef &&
           eliminatedSeat == other.eliminatedSeat &&
+          livingSeatsAtVote == other.livingSeatsAtVote &&
           _sameTally(tally, other.tally);
 
   @override
@@ -632,6 +637,7 @@ class DayResolved extends TimelineEvent {
     eliminatedSeat,
     Object.hashAll([
       for (final key in tally.keys.toList()..sort()) '$key:${tally[key]}',
+      if (livingSeatsAtVote != null) livingSeatsAtVote,
     ]),
   );
 

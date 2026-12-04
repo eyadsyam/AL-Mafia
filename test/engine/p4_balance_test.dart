@@ -33,6 +33,47 @@ void main() {
     },
   );
 
+  test('Jester levers reuse the original decks and paired controls', () {
+    final original = grid.eligibleDecks();
+    final treatments = grid.eligibleDecks(grid: grid.jesterLeverScenarios);
+    expect(treatments, hasLength(357));
+    for (final MapEntry(key: cell, value: deck) in treatments.entries) {
+      final control = original[grid.baselineFor(cell)]!;
+      final pairedControl = treatments[grid.baselineFor(cell)]!;
+      expect(pairedControl.roles, control.roles);
+      expect(pairedControl.settings, control.settings);
+      final flags = grid.jesterLeverScenarios
+          .singleWhere((scenario) => scenario.label == cell.scenario)
+          .flags;
+      expect(
+        deck.settings.jesterRequiresMajority,
+        flags.jesterRequiresMajority,
+      );
+      expect(deck.settings.jesterWinFromDayTwo, flags.jesterWinFromDayTwo);
+      if (flags.jesterEnabled) {
+        final jester =
+            original[(
+              scenario: 'Jester',
+              players: cell.players,
+              preset: cell.preset,
+            )]!;
+        expect(deck.roles, jester.roles);
+        expect(deck.roles.keys, orderedEquals(jester.roles.keys));
+      }
+      if (flags.godfatherEnabled) {
+        expect(deck.roles, containsPair(Role.godfather, 1));
+        expect(deck.roles, containsPair(Role.guard, 1));
+        expect(deck.roles, containsPair(Role.undertaker, 1));
+        expect(deck.roles, isNot(contains(Role.jester)));
+        List<Alignment> alignment(Map<Role, int> deck) => [
+          for (final MapEntry(:key, :value) in deck.entries)
+            ...List.filled(value, key.alignment),
+        ];
+        expect(alignment(deck.roles), alignment(control.roles));
+      }
+    }
+  });
+
   test(
     'delta markers are strict and the minimum must last through size 30',
     () {

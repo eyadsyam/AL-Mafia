@@ -173,6 +173,12 @@ class MatchSettings {
   final bool guardEnabled;
   final bool undertakerEnabled;
 
+  /// Require the Jester's weighted tally to exceed half the living seats.
+  final bool jesterRequiresMajority;
+
+  /// Allow the Jester's day-vote win from Day 2 onward.
+  final bool jesterWinFromDayTwo;
+
   /// Doc 13 §3. The clock closes as the table shrinks.
   ///
   /// It only ever tightens: a host who set a short discussion keeps it. See
@@ -239,6 +245,8 @@ class MatchSettings {
     this.elderEnabled = false,
     this.sniperEnabled = false,
     this.jesterEnabled = false,
+    this.jesterRequiresMajority = false,
+    this.jesterWinFromDayTwo = false,
     this.godfatherEnabled = false,
     this.guardEnabled = false,
     this.undertakerEnabled = false,
@@ -278,6 +286,8 @@ class MatchSettings {
       elderEnabled = false,
       sniperEnabled = false,
       jesterEnabled = false,
+      jesterRequiresMajority = false,
+      jesterWinFromDayTwo = false,
       godfatherEnabled = false,
       guardEnabled = false,
       undertakerEnabled = false,
@@ -312,6 +322,8 @@ class MatchSettings {
     'elderEnabled': elderEnabled,
     'sniperEnabled': sniperEnabled,
     if (jesterEnabled) 'jesterEnabled': true,
+    if (jesterRequiresMajority) 'jesterRequiresMajority': true,
+    if (jesterWinFromDayTwo) 'jesterWinFromDayTwo': true,
     if (godfatherEnabled) 'godfatherEnabled': true,
     if (guardEnabled) 'guardEnabled': true,
     if (undertakerEnabled) 'undertakerEnabled': true,
@@ -386,6 +398,8 @@ class MatchSettings {
     elderEnabled: json['elderEnabled'] as bool? ?? false,
     sniperEnabled: json['sniperEnabled'] as bool? ?? false,
     jesterEnabled: json['jesterEnabled'] as bool? ?? false,
+    jesterRequiresMajority: json['jesterRequiresMajority'] as bool? ?? false,
+    jesterWinFromDayTwo: json['jesterWinFromDayTwo'] as bool? ?? false,
     godfatherEnabled: json['godfatherEnabled'] as bool? ?? false,
     guardEnabled: json['guardEnabled'] as bool? ?? false,
     undertakerEnabled: json['undertakerEnabled'] as bool? ?? false,
@@ -456,6 +470,8 @@ class MatchSettings {
     bool? elderEnabled,
     bool? sniperEnabled,
     bool? jesterEnabled,
+    bool? jesterRequiresMajority,
+    bool? jesterWinFromDayTwo,
     bool? godfatherEnabled,
     bool? guardEnabled,
     bool? undertakerEnabled,
@@ -493,6 +509,9 @@ class MatchSettings {
     elderEnabled: elderEnabled ?? this.elderEnabled,
     sniperEnabled: sniperEnabled ?? this.sniperEnabled,
     jesterEnabled: jesterEnabled ?? this.jesterEnabled,
+    jesterRequiresMajority:
+        jesterRequiresMajority ?? this.jesterRequiresMajority,
+    jesterWinFromDayTwo: jesterWinFromDayTwo ?? this.jesterWinFromDayTwo,
     godfatherEnabled: godfatherEnabled ?? this.godfatherEnabled,
     guardEnabled: guardEnabled ?? this.guardEnabled,
     undertakerEnabled: undertakerEnabled ?? this.undertakerEnabled,
@@ -537,6 +556,8 @@ class MatchSettings {
           elderEnabled == other.elderEnabled &&
           sniperEnabled == other.sniperEnabled &&
           jesterEnabled == other.jesterEnabled &&
+          jesterRequiresMajority == other.jesterRequiresMajority &&
+          jesterWinFromDayTwo == other.jesterWinFromDayTwo &&
           godfatherEnabled == other.godfatherEnabled &&
           guardEnabled == other.guardEnabled &&
           undertakerEnabled == other.undertakerEnabled &&
@@ -589,6 +610,10 @@ class MatchSettings {
       godfatherEnabled,
       guardEnabled,
       undertakerEnabled,
+    ],
+    if (jesterRequiresMajority || jesterWinFromDayTwo) ...[
+      jesterRequiresMajority,
+      jesterWinFromDayTwo,
     ],
   ]);
 

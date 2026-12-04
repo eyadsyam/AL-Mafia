@@ -212,6 +212,7 @@ class MatchCodec {
         ...base,
         'k': 'dayResolved',
         'eliminated': e.eliminatedSeat,
+        if (e.livingSeatsAtVote case final count?) 'livingSeatsAtVote': count,
         // Map keys must be strings to survive a JSON round trip.
         'tally': {
           for (final entry in e.tally.entries) '${entry.key}': entry.value,
@@ -391,6 +392,7 @@ class MatchCodec {
           at: at,
           phaseRef: ref,
           eliminatedSeat: json['eliminated'] as int,
+          livingSeatsAtVote: json['livingSeatsAtVote'] as int?,
           tally: {
             for (final entry in (json['tally'] as Map).entries)
               int.parse(entry.key as String): entry.value as int,
