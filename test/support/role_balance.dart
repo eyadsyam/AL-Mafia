@@ -1,7 +1,5 @@
-/// Single-process Doc 19 balance run. The checkpoint is outside the report so
-/// an interrupted run can resume without rerunning completed cells.
-/// Run from the repository root with `dart test/support/role_balance.dart`
-/// or compile it with `dart compile exe` for the full run.
+/// Doc 13 policy grid for Doc 19's replacement roles. Run from the repository
+/// root with Dart, or compile to a native executable for the full sweep.
 library;
 
 import 'dart:io';
@@ -13,9 +11,12 @@ import 'package:mafia_master/engine/models/match_settings.dart';
 import 'package:mafia_master/engine/optional_roles.dart';
 import 'package:mafia_master/engine/presets.dart';
 
-import 'fuzz_driver.dart';
+import 'balance_driver.dart';
+import 'fuzz_driver.dart' show kStallGuard;
 
+const baseline = 'Baseline';
 const scenarios = [
+  (label: baseline, flags: MatchSettings()),
   (label: 'Jester', flags: MatchSettings(jesterEnabled: true)),
   (label: 'Godfather', flags: MatchSettings(godfatherEnabled: true)),
   (label: 'Guard', flags: MatchSettings(guardEnabled: true)),
@@ -32,8 +33,39 @@ const scenarios = [
 ];
 
 typedef Cell = ({String scenario, int players, MatchPreset preset});
-typedef Tally = ({int wins, int matches});
 typedef Deck = ({Map<Role, int> roles, MatchSettings settings});
+typedef Tally = ({int naiveWins, int traceWins, int perPolicy});
+
+int matches(Tally tally) => 2 * tally.perPolicy;
+int wins(Tally tally) => tally.naiveWins + tally.traceWins;
+double winRate(Tally tally) => wins(tally) / matches(tally);
+double delta(Tally treatment, Tally control) =>
+    100 * (winRate(treatment) - winRate(control));
+
+Cell baselineFor(Cell cell) =>
+    (scenario: baseline, players: cell.players, preset: cell.preset);
+
+bool exceedsDelta(Tally treatment, Tally control, int points) {
+  final tn = matches(treatment);
+  final cn = matches(control);
+  return (wins(treatment) * cn - wins(control) * tn).abs() * 100 >
+      points * tn * cn;
+}
+
+/// Preserve the position of the Mafia and Town groups in the seeded deal.
+/// Replacing a seat therefore leaves the shuffled Mafia seat set unchanged.
+Map<Role, int>? pairedDeck(Map<Role, int> base, MatchSettings flags) {
+  final roles = replaceOptionalRoles(base, flags);
+  if (roles == null) return null;
+  return {
+    for (final donor in base.keys) ...{
+      if (roles[donor] case final count?) donor: count,
+      for (final rule in OptionalRoleRule.values)
+        if (rule.replaces == donor)
+          if (roles[rule.role] case final count?) rule.role: count,
+    },
+  };
+}
 
 Map<Cell, Deck> eligibleDecks() {
   final eligible = <Cell, Deck>{};
@@ -41,7 +73,7 @@ Map<Cell, Deck> eligibleDecks() {
     for (var players = 5; players <= 30; players++) {
       for (final preset in MatchPreset.values) {
         if (!preset.availableFor(players)) continue;
-        final roles = replaceOptionalRoles(preset.roleCounts(players), flags);
+        final roles = pairedDeck(preset.roleCounts(players), flags);
         if (roles == null ||
             !BalanceGuard.evaluate(
               playerCount: players,
@@ -65,161 +97,226 @@ Map<Cell, Deck> eligibleDecks() {
   return eligible;
 }
 
-Map<Cell, Tally> readCheckpoint(File checkpoint, int runs) {
+Map<Cell, Tally> readCheckpoint(File checkpoint, int perPolicy) {
   final counts = <Cell, Tally>{};
   if (!checkpoint.existsSync()) return counts;
   for (final line in checkpoint.readAsLinesSync()) {
-    final [scenario, players, preset, wins, ...tail] = line.split(',');
+    final [scenario, players, preset, naive, trace, samples] = line.split(',');
     final cell = (
       scenario: scenario,
       players: int.parse(players),
       preset: MatchPreset.values.byName(preset),
     );
-    final matches = tail.isEmpty ? runs : int.parse(tail.single);
-    final count = int.parse(wins);
-    if (matches <= 0 ||
-        matches > runs ||
-        count < 0 ||
-        count > matches ||
-        matches < (counts[cell]?.matches ?? 0)) {
+    final tally = (
+      naiveWins: int.parse(naive),
+      traceWins: int.parse(trace),
+      perPolicy: int.parse(samples),
+    );
+    final prior = counts[cell];
+    if (tally.perPolicy < perPolicy ||
+        [
+          tally.naiveWins,
+          tally.traceWins,
+        ].any((n) => n < 0 || n > tally.perPolicy) ||
+        (prior != null &&
+            (tally.perPolicy <= prior.perPolicy ||
+                tally.naiveWins < prior.naiveWins ||
+                tally.traceWins < prior.traceWins))) {
       throw FormatException('Invalid checkpoint row', line);
     }
-    counts[cell] = (wins: count, matches: matches);
+    counts[cell] = tally;
   }
   return counts;
 }
 
 void main(List<String> args) {
   final reportOnly = args.contains('--report-only');
-  final requested = args.where((argument) => argument != '--report-only');
-  final runs = requested.isEmpty ? 10000 : int.parse(requested.single);
-  if (runs <= 0) throw ArgumentError.value(runs, 'matches per cell');
-  final checkpoint = File('.dart_tool/p4_role_balance_$runs.csv');
-  final eligible = eligibleDecks();
-  final counts = readCheckpoint(checkpoint, runs);
-  if (!eligible.keys.toSet().containsAll(counts.keys)) {
-    throw StateError('Checkpoint does not match the eligible cells');
+  final refine = args.contains('--refine');
+  final requested = args.where(
+    (argument) => argument != '--report-only' && argument != '--refine',
+  );
+  final runs = requested.isEmpty ? 2000 : int.parse(requested.single);
+  if (runs < 2 || runs.isOdd) {
+    throw ArgumentError.value(runs, 'even sample count');
   }
-  void publish() =>
-      writeReport(eligible: eligible.keys.toSet(), counts: counts, runs: runs);
+  final perPolicy = runs ~/ 2;
+  final checkpoint = File('.dart_tool/p4_doc13_stratified_$runs.csv');
+  final eligible = eligibleDecks();
+  final counts = readCheckpoint(checkpoint, perPolicy);
+  if (!eligible.keys.toSet().containsAll(counts.keys) ||
+      counts.keys.any((cell) => !counts.containsKey(baselineFor(cell)))) {
+    throw StateError('Checkpoint does not match the paired grid');
+  }
+  void publish() => writeReport(eligible.keys.toSet(), counts, runs);
   publish();
   if (reportOnly) return;
 
-  // Sample every eligible cell early and grow each sample with a disjoint
-  // range of seeds. An interrupted session can still report broad coverage.
-  final batches = [
-    (limit: 250, largestTable: 30),
-    // Finish the small tables first so potential minimums have the largest
-    // sample while the rest of the full run is still in progress.
-    (limit: runs, largestTable: 10),
-    for (final limit in [1000, 2500, 5000, 7500, runs])
-      (limit: limit, largestTable: 30),
-  ];
-  for (final (:limit, :largestTable) in batches) {
-    if (limit > runs) continue;
-    stdout.writeln(
-      'Batch target: $limit matches per cell, tables through $largestTable',
-    );
-    var processed = 0;
-    for (final MapEntry(key: cell, value: deck) in eligible.entries) {
-      if (cell.players > largestTable) continue;
-      final prior = counts[cell] ?? (wins: 0, matches: 0);
-      if (prior.matches >= limit) continue;
-      var wins = prior.wins;
-      for (var seed = prior.matches; seed < limit; seed++) {
-        final match = runFuzzedMatch(
-          seed,
-          fixedPlayers: cell.players,
-          fixedCounts: deck.roles,
-          fixedSettings: deck.settings,
-          checkEveryMove: false,
-          // Random votes can keep a legitimate match alive for many days.
-          // Keep the 500-move ceiling in the invariant fuzz suite.
-          moveLimit: kStallGuard * max(3, cell.players ~/ 5),
+  void measure(Cell cell, Deck deck, int sample, {Tally? prior}) {
+    final policyWins = <int>[];
+    for (final (index, town) in [TownPolicy.naive, TownPolicy.trace].indexed) {
+      var mafiaWins = index == 0
+          ? (prior?.naiveWins ?? 0)
+          : (prior?.traceWins ?? 0);
+      final firstSeed = (prior == null ? 0 : runs) + index * sample;
+      for (var seed = firstSeed; seed < firstSeed + sample; seed++) {
+        final match = simulateMatch(
+          preset: cell.preset,
+          players: cell.players,
+          seed: seed,
+          town: town,
+          settings: deck.settings,
+          roleCounts: deck.roles,
+          // Large tables take proportionally more turns in every round.
+          moveLimit: kStallGuard * max(1, (cell.players / 15).ceil()),
         );
-        if (!match.ok) throw StateError('$cell, $match');
-        if (match.finished!.outcome!.winner == Alignment.mafia) wins++;
+        if (match.mafiaWon) mafiaWins++;
       }
-      counts[cell] = (wins: wins, matches: limit);
-      checkpoint.writeAsStringSync(
-        '${cell.scenario},${cell.players},${cell.preset.name},$wins,$limit\n',
-        mode: FileMode.append,
-        flush: true,
-      );
-      stdout.writeln(
-        '${cell.scenario} ${cell.players} ${cell.preset.name} $wins/$limit',
-      );
-      if (++processed % 10 == 0) publish();
+      policyWins.add(mafiaWins);
     }
-    publish();
+    final total = sample + (prior?.perPolicy ?? 0);
+    counts[cell] = (
+      naiveWins: policyWins[0],
+      traceWins: policyWins[1],
+      perPolicy: total,
+    );
+    final row =
+        '${cell.scenario},${cell.players},${cell.preset.name},'
+        '${policyWins.join(',')},$total';
+    checkpoint.writeAsStringSync('$row\n', mode: FileMode.append, flush: true);
+    stdout.writeln(row);
   }
+
+  for (final MapEntry(key: cell, value: deck) in eligible.entries) {
+    if (counts.containsKey(cell)) continue;
+    measure(cell, deck, perPolicy);
+    if (counts.length % 10 == 0) publish();
+  }
+  publish();
+  if (!refine) return;
+
+  var refined = 0;
+  for (final MapEntry(key: cell, value: deck) in eligible.entries) {
+    if (cell.scenario == baseline) continue;
+    final tally = counts[cell]!;
+    if (tally.perPolicy > perPolicy) continue;
+    final control = counts[baselineFor(cell)]!;
+    // The intervals [3,7] and [6,10] together cover the two-point windows.
+    final difference = (wins(tally) - wins(control)).abs() * 100;
+    if (difference < 3 * runs || difference > 10 * runs) continue;
+    measure(cell, deck, 250, prior: tally);
+    if (++refined % 10 == 0) publish();
+  }
+  publish();
 }
 
-void writeReport({
-  required Set<Cell> eligible,
-  required Map<Cell, Tally> counts,
-  required int runs,
-}) {
-  final played = counts.values.fold(0, (sum, tally) => sum + tally.matches);
-  final complete = counts.values.where((tally) => tally.matches == runs).length;
-  int outside(double low, double high) => counts.values.where((tally) {
-    final rate = tally.wins / tally.matches;
-    return rate < low || rate > high;
-  }).length;
+/// Returns the start of the last uninterrupted run inside the allowed band.
+/// The caller supplies a complete series in ascending table-size order.
+int? proposedMinimum(Iterable<({int players, bool inBand})> series) {
+  int? best;
+  for (final (:players, :inBand) in series) {
+    best = inBand ? best ?? players : null;
+  }
+  return best;
+}
+
+String percent(double fraction) => '${(fraction * 100).toStringAsFixed(2)}%';
+String points(double value) =>
+    '${value > 0 ? '+' : ''}${value.toStringAsFixed(2)}';
+
+String cellText(Cell cell, Set<Cell> eligible, Map<Cell, Tally> counts) {
+  if (!eligible.contains(cell)) return 'n/a (deck)';
+  final tally = counts[cell];
+  if (tally == null) return 'pending';
+  final base = counts[baselineFor(cell)]!;
+  final rate = winRate(tally);
+  final n = matches(tally);
+  const z = 1.959963984540054;
+  final scale = 1 + z * z / n;
+  final center = (rate + z * z / (2 * n)) / scale;
+  final half = z * sqrt(rate * (1 - rate) / n + z * z / (4 * n * n)) / scale;
+  final flag = cell.scenario == baseline
+      ? (rate < 0.40 || rate > 0.55 ? ' ⚑' : '')
+      : '${exceedsDelta(tally, base, 5) ? ' †' : ''}'
+            '${exceedsDelta(tally, base, 8) ? ' ‡' : ''}';
+  return '${percent(rate)} [${percent(center - half)}, '
+      '${percent(center + half)}], n=$n, '
+      'Δ ${points(delta(tally, base))} pp$flag';
+}
+
+void writeReport(Set<Cell> eligible, Map<Cell, Tally> counts, int runs) {
+  final played = counts.values.fold(0, (sum, tally) => sum + matches(tally));
+  final bases = counts.entries.where((row) => row.key.scenario == baseline);
   final out = StringBuffer('''
-# Doc 19 role balance
+# P4 role balance with the Doc 13 harness
 
-$played matches across ${counts.length} of ${eligible.length} eligible cells. $complete cells reached the $runs-match target. Each measured cell uses consecutive seeds starting at 0 on the Dart engine with uniform random legal moves from the engine fuzz driver. The presets use their existing deck split and settings, with the selected roles replacing seats. The 5–15 rows are within the online seat cap. The run uses the Dart engine without online tool effects.
+$played matches across ${counts.length} of ${eligible.length} eligible cells. The initial grid uses $runs matches per cell, split evenly between Naive and Trace. The two policies use disjoint seed ranges and share the harness's existing Mafia policy. Each policy reuses its seed range across initial cells so role decks pair with their own baseline. Deck order preserves the seeded Mafia seats in those pairs. The grid uses the Dart engine's preset rules for sizes 5–30, with the existing online seat cap at 15.
 
-Cells show Mafia wins as a percentage, the 95% Wilson interval and the sample count. Minimums are provisional until the full run completes. † flags a rate outside 40–55%. ‡ flags a rate outside 35–60%. Eligibility is determined by the preset and Doc 19 deck rules.
+With refinement enabled, treatment cells within 2 pp of either Δ threshold in the initial grid receive 500 extra matches on disjoint seeds. The table gives the actual n, and every Δ uses the displayed baseline.
 
-Of the measured cells, ${outside(0.40, 0.55)} are outside 40–55% and ${outside(0.35, 0.60)} are outside 35–60%.
+Cells report Mafia win rate, 95% Wilson interval, sample size, and Δ from the matching baseline in percentage points. † means |Δ| > 5 pp, ‡ means |Δ| > 8 pp, and ⚑ means the baseline falls outside 40–55%. Estimates describe these simulated policies.
 
-## Proposed minimums
+The Guard uses the Doctor's public ward heuristic. The Jester follows Mafia coordination through a legal suspicion at night and receives the existing Mafia suspicion bias. The Godfather uses the existing killer policy, and the Detective sees only the engine's answer. The Undertaker shares a read before voting. A known corpse's last public accusation then carries a weak signal for Town, positive for a Town corpse and negative for a Mafia corpse. That signal has the weight of one public accusation.
 
-Each preset column is the first eligible size inside 40–55%. The last column is the first size where all three presets are eligible and inside 35–60%.
+## Baseline band
 
-| Scenario | Fast | Classic | Brutal | All presets 35–60% |
-|---|---:|---:|---:|---:|
+| Preset | Cells | Lowest | Highest | Inside 40–55% | Naive range | Trace range |
+|---|---:|---:|---:|---:|---:|---:|
 ''');
-  String firstWhere(bool Function(int) qualifies) {
-    for (var size = 5; size <= 30; size++) {
-      if (qualifies(size)) return '$size';
+  for (final preset in MatchPreset.values) {
+    final rows = [
+      for (final row in bases)
+        if (row.key.preset == preset) row.value,
+    ];
+    if (rows.isEmpty) continue;
+    String range(double Function(Tally) rate) {
+      final values = rows.map(rate);
+      return '${percent(values.reduce(min))}–${percent(values.reduce(max))}';
     }
-    return 'None';
+
+    final rates = rows.map(winRate);
+    final inBand = rates.where((rate) => rate >= 0.40 && rate <= 0.55).length;
+    out.writeln(
+      '| ${preset.name} | ${rows.length} | '
+      '${percent(rates.reduce(min))} | ${percent(rates.reduce(max))} | $inBand | '
+      '${range((row) => row.naiveWins / row.perPolicy)} | '
+      '${range((row) => row.traceWins / row.perPolicy)} |',
+    );
   }
 
-  bool inside(Cell cell, double low, double high) {
-    final tally = counts[cell];
-    if (tally == null) return false;
-    final rate = tally.wins / tally.matches;
-    return rate >= low && rate <= high;
-  }
+  out.writeln('''
 
-  for (final (:label, flags: _) in scenarios) {
-    final perPreset = [
-      for (final preset in MatchPreset.values)
-        firstWhere(
-          (size) => inside(
-            (scenario: label, players: size, preset: preset),
-            0.40,
-            0.55,
+## Proposed minimums and effect ranges
+
+Each minimum starts a continuous run of eligible sizes through 30 with |Δ| ≤ 5 pp. Ranges and means are signed Mafia win-rate changes across eligible sizes. Positive means Mafia wins more often.
+
+| Scenario | Preset | Minimum | Δ range | Mean Δ |
+|---|---|---:|---:|---:|''');
+  for (final (:label, flags: _) in scenarios.skip(1)) {
+    for (final preset in MatchPreset.values) {
+      final cells = eligible.where(
+        (c) => c.scenario == label && c.preset == preset,
+      );
+      if (!cells.every(counts.containsKey)) {
+        out.writeln('| $label | ${preset.name} | Pending | — | — |');
+        continue;
+      }
+      final values = cells.map(
+        (c) => delta(counts[c]!, counts[baselineFor(c)]!),
+      );
+      final minimum = proposedMinimum(
+        cells.map(
+          (c) => (
+            players: c.players,
+            inBand: !exceedsDelta(counts[c]!, counts[baselineFor(c)]!, 5),
           ),
         ),
-    ];
-    final overall = firstWhere(
-      (size) => MatchPreset.values.every(
-        (preset) => inside(
-          (scenario: label, players: size, preset: preset),
-          0.35,
-          0.60,
-        ),
-      ),
-    );
-    if (counts.length == eligible.length) {
-      out.writeln('| $label | ${perPreset.join(' | ')} | $overall |');
-    } else {
-      out.writeln('| $label | Pending | Pending | Pending | Pending |');
+      );
+      final mean = values.reduce((a, b) => a + b) / cells.length;
+      out.writeln(
+        '| $label | ${preset.name} | ${minimum ?? 'None'} | '
+        '${points(values.reduce(min))} to ${points(values.reduce(max))} pp | '
+        '${points(mean)} pp |',
+      );
     }
   }
 
@@ -229,7 +326,7 @@ Each preset column is the first eligible size inside 40–55%. The last column i
 ## $label
 
 | Players | Fast | Classic | Brutal |
-|---:|---:|---:|---:|''');
+|---:|---|---|---|''');
     for (var size = 5; size <= 30; size++) {
       final row = [
         for (final preset in MatchPreset.values)
@@ -245,21 +342,4 @@ Each preset column is the first eligible size inside 40–55%. The last column i
   final file = File('build/review/role_balance.md');
   file.parent.createSync(recursive: true);
   file.writeAsStringSync(out.toString());
-}
-
-String cellText(Cell cell, Set<Cell> eligible, Map<Cell, Tally> counts) {
-  if (!eligible.contains(cell)) return 'n/a (deck)';
-  final tally = counts[cell];
-  if (tally == null) return 'pending';
-  final (wins: wins, matches: runs) = tally;
-  final rate = wins / runs;
-  const z = 1.959963984540054;
-  final scale = 1 + z * z / runs;
-  final center = (rate + z * z / (2 * runs)) / scale;
-  final half =
-      z * sqrt(rate * (1 - rate) / runs + z * z / (4 * runs * runs)) / scale;
-  String percent(double fraction) => '${(fraction * 100).toStringAsFixed(2)}%';
-  final target = rate < 0.40 || rate > 0.55 ? ' †' : '';
-  final outer = rate < 0.35 || rate > 0.60 ? ' ‡' : '';
-  return '${percent(rate)} [${percent(center - half)}, ${percent(center + half)}], n=$runs$target$outer';
 }

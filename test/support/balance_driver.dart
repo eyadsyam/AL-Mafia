@@ -21,10 +21,9 @@
 /// town policies read a [PublicView] and never the match: the filtering is done
 /// once, here, rather than trusted to each policy.
 ///
-/// The Detective is the single exception and it is not an exception to the
-/// rule: their private results reach them through [_Memory], filled from the
-/// value `submitNightAction` *returns to the seat that acted*, which is exactly
-/// how a real Detective learns anything. Nobody else's memory ever sees it.
+/// The Detective and Undertaker receive private answers through [_Memory],
+/// populated only from the engine acknowledgement to the seat that acted.
+/// A fact reaches the other agents only when its reader makes a public claim.
 library test.support.balance_driver;
 
 import 'dart:math';
@@ -36,7 +35,6 @@ import 'package:mafia_master/engine/models/enums.dart';
 import 'package:mafia_master/engine/models/information_enums.dart';
 import 'package:mafia_master/engine/models/match.dart';
 import 'package:mafia_master/engine/models/match_settings.dart';
-import 'package:mafia_master/engine/models/player.dart';
 import 'package:mafia_master/engine/models/timeline_event.dart';
 import 'package:mafia_master/engine/presets.dart';
 
@@ -82,36 +80,46 @@ class BalanceResult {
 /// the Day-1 accusations, the ballots, and who is dead. A night action is not
 /// in here, and neither is a whisper's body.
 class PublicView {
-  final Match match;
+  final Match _match;
 
-  const PublicView(this.match);
+  PublicView(this._match);
 
-  Iterable<Player> get living =>
-      match.players.where((p) => p.status == PlayerStatus.alive);
+  bool isAlive(int seat) => _match.players[seat].status == PlayerStatus.alive;
 
   /// The seat the most recent `T1` trace pointed at, if that player is still
   /// alive. `T1` is the one trace the spec lets name anybody, so it is the only
   /// one a policy can act on by seat.
-  int? get lastTraceTarget {
+  late final int? lastTraceTarget = _lastTraceTarget();
+
+  int? _lastTraceTarget() {
     TracePublished? latest;
-    for (final e in match.eventLog) {
+    for (final e in _match.eventLog) {
       if (e is TracePublished && e.type == TraceType.t1) latest = e;
     }
     final seat = latest?.targetSeat;
     if (seat == null) return null;
-    return match.players[seat].status == PlayerStatus.alive ? seat : null;
+    return isAlive(seat) ? seat : null;
   }
 
   /// How suspicious the table is of each living seat, from public acts only:
   /// a Day-1 accusation and a ballot each count once.
-  Map<int, int> get publicSuspicion {
+  late final Map<int, int> publicSuspicion = _countPublicSuspicion();
+  late final Map<int, int> lastPublicAccusation = {
+    for (final event in _match.eventLog)
+      if (event case OpeningAccusationCast(:final actorSeat, :final targetSeat))
+        actorSeat: targetSeat
+      else if (event case VoteCast(:final voterSeat, targetSeat: final target?))
+        voterSeat: target,
+  };
+
+  Map<int, int> _countPublicSuspicion() {
     final counts = <int, int>{};
-    for (final e in match.eventLog) {
+    for (final e in _match.eventLog) {
       int? target;
       if (e is OpeningAccusationCast) target = e.targetSeat;
       if (e is VoteCast) target = e.targetSeat;
       if (target == null) continue;
-      if (match.players[target].status != PlayerStatus.alive) continue;
+      if (!isAlive(target)) continue;
       counts[target] = (counts[target] ?? 0) + 1;
     }
     return counts;
@@ -122,7 +130,7 @@ class PublicView {
   /// they could actually observe.
   Set<int> accusersOf(Set<int> seats) {
     final out = <int>{};
-    for (final e in match.eventLog) {
+    for (final e in _match.eventLog) {
       if (e is OpeningAccusationCast && seats.contains(e.targetSeat)) {
         out.add(e.actorSeat);
       }
@@ -137,8 +145,8 @@ class PublicView {
 
   /// Whether any seat in [seats] was voted for on the most recent day.
   bool heatOn(Set<int> seats) {
-    final day = match.dayNumber;
-    return match.eventLog.any(
+    final day = _match.dayNumber;
+    return _match.eventLog.any(
       (e) =>
           e is VoteCast &&
           e.phaseRef.number >= day - 1 &&
@@ -280,7 +288,7 @@ class _Reads {
 /// opinion is worth one vote.
 const int _traceWeight = 1000;
 
-/// One seat's private knowledge. Only the Detective's is ever non-empty.
+/// Private answers keyed by reader, plus the facts those readers have claimed.
 class _Memory {
   final Map<int, Set<int>> knownMafia = {};
   final Map<int, Set<int>> knownClear = {};
@@ -299,6 +307,7 @@ class _Memory {
   /// leaking anything: it reaches the town through the same ballot channel as
   /// any accusation.
   final Set<int> claimedMafia = {};
+  final Map<int, Alignment> claimedCorpses = {};
 
   /// The seat that made the claim, once it has; the Mafia's first target.
   int? claimant;
@@ -310,6 +319,20 @@ class _Memory {
 
   Set<int> mafiaKnownTo(int seat) => knownMafia[seat] ?? const {};
   Set<int> clearKnownTo(int seat) => knownClear[seat] ?? const {};
+
+  int corpseClue(int target, PublicView view) {
+    var score = 0;
+    for (final MapEntry(key: corpse, value: alignment)
+        in claimedCorpses.entries) {
+      if (view.lastPublicAccusation[corpse] == target) {
+        // A read adds context to the corpse's last public accusation. It is
+        // worth one accusation either way and carries no certainty about the
+        // target's role.
+        score += alignment == Alignment.town ? _traceWeight : -_traceWeight;
+      }
+    }
+    return score;
+  }
 }
 
 /// Plays one match to completion under [town], and returns how it ended.
@@ -325,6 +348,7 @@ BalanceResult simulateMatch({
   int readBias = _Reads.defaultBias,
   MatchSettings? settings,
   Map<Role, int>? roleCounts,
+  int moveLimit = kStallGuard,
 }) {
   final rng = Random(seed);
   final engine = MatchEngine(clock: Clocks.monotonic());
@@ -337,7 +361,7 @@ BalanceResult simulateMatch({
 
   final mafiaSeats = {
     for (final p in engine.match.players)
-      if (p.role == Role.mafia) p.seat,
+      if (p.role.alignment == Alignment.mafia) p.seat,
   };
   final memory = _Memory();
   final reads = _Reads(engine.match, mafiaSeats, rng, readBias);
@@ -354,11 +378,17 @@ BalanceResult simulateMatch({
 
     if (engine.match.phase == GamePhase.voting) _claim(engine.match, memory);
 
+    final match = engine.match;
+    final seat = match.currentActorSeat;
     final move = _choose(
-      match: engine.match,
+      phase: match.phase,
+      day: match.dayNumber,
+      seat: seat,
+      role: seat == null ? null : match.players[seat].role,
+      view: PublicView(match),
       options: options,
       town: town,
-      mafiaSeats: mafiaSeats,
+      knownTeam: mafiaSeats.contains(seat) ? mafiaSeats : null,
       memory: memory,
       reads: reads,
       rng: rng,
@@ -376,7 +406,7 @@ BalanceResult simulateMatch({
         memory.record(
           move.seat,
           move.targetSeat,
-          result.revealedRole == Role.mafia,
+          result.revealedRole.alignment == Alignment.mafia,
         );
       }
     } else {
@@ -384,10 +414,10 @@ BalanceResult simulateMatch({
     }
 
     moves++;
-    if (moves > kStallGuard) {
+    if (moves > moveLimit) {
       throw StateError(
         'balance: ${preset.name} @ $players did not terminate '
-        'in $kStallGuard moves (seed $seed)',
+        'in $moveLimit moves (seed $seed)',
       );
     }
   }
@@ -403,10 +433,20 @@ BalanceResult simulateMatch({
   );
 }
 
-/// A living Detective who has found a Mafioso says so before the ballot.
+/// A living reader can share an answer before the ballot.
 void _claim(Match match, _Memory memory) {
   for (final p in match.players) {
-    if (p.role != Role.detective || p.status != PlayerStatus.alive) continue;
+    if (p.status != PlayerStatus.alive) continue;
+    if (p.role == Role.undertaker) {
+      for (final seat in memory.mafiaKnownTo(p.seat)) {
+        memory.claimedCorpses[seat] = Alignment.mafia;
+      }
+      for (final seat in memory.clearKnownTo(p.seat)) {
+        memory.claimedCorpses[seat] = Alignment.town;
+      }
+      continue;
+    }
+    if (p.role != Role.detective) continue;
     final found = memory
         .mafiaKnownTo(p.seat)
         .where((s) => match.players[s].status == PlayerStatus.alive);
@@ -426,10 +466,14 @@ const int _claimWeight = 5000;
 // ---------------------------------------------------------------------------
 
 Move _choose({
-  required Match match,
+  required GamePhase phase,
+  required int day,
+  required int? seat,
+  required Role? role,
+  required PublicView view,
   required List<Move> options,
   required TownPolicy town,
-  required Set<int> mafiaSeats,
+  required Set<int>? knownTeam,
   required _Memory memory,
   required _Reads reads,
   required Random rng,
@@ -437,15 +481,15 @@ Move _choose({
   if (options.length == 1) return options.first;
   if (town == TownPolicy.random) return options[rng.nextInt(options.length)];
 
-  final view = PublicView(match);
-
-  switch (match.phase) {
+  switch (phase) {
     case GamePhase.night:
       return _nightMove(
-        match,
+        seat!,
+        role!,
+        day,
         options,
         town,
-        mafiaSeats,
+        knownTeam,
         memory,
         reads,
         view,
@@ -453,23 +497,21 @@ Move _choose({
       );
 
     case GamePhase.openingRound:
-      final seat = match.currentActorSeat!;
       return _pick<OpeningAccusationMove>(
         options.whereType<OpeningAccusationMove>().toList(),
         (m) =>
-            _accusationScore(m.targetSeat, seat, town, mafiaSeats, reads, view),
+            _accusationScore(m.targetSeat, seat!, town, knownTeam, reads, view),
         rng,
       );
 
     case GamePhase.voting:
-      final seat = match.currentActorSeat!;
       return _pick<VoteMove>(
         options.whereType<VoteMove>().toList(),
         (m) => _ballotScore(
           m.targetSeat,
-          seat,
+          seat!,
           town,
-          mafiaSeats,
+          knownTeam,
           memory,
           reads,
           view,
@@ -511,17 +553,17 @@ T _pick<T extends Move>(List<T> candidates, int Function(T) score, Random rng) {
 }
 
 Move _nightMove(
-  Match match,
+  int seat,
+  Role role,
+  int day,
   List<Move> options,
   TownPolicy town,
-  Set<int> mafiaSeats,
+  Set<int>? knownTeam,
   _Memory memory,
   _Reads reads,
   PublicView view,
   Random rng,
 ) {
-  final seat = match.currentActorSeat!;
-  final role = match.players[seat].role;
   final acts = options.whereType<NightActionMove>().toList();
   final plain = acts.where((m) => !m.useBullet).toList();
   final skips = options.whereType<SkipNightActionMove>().toList();
@@ -531,20 +573,24 @@ Move _nightMove(
       .firstWhere((m) => true, orElse: () => null);
 
   switch (role) {
+    case Role.jester:
     case Role.godfather:
     case Role.mafia:
       // «الليلة الهادية» — spent the night after the table put a vote on one of
       // us. A quiet morning is the only way to take the trace away, and the
       // trace is what turns one vote into two.
-      if (armedSkip != null && match.dayNumber > 1 && view.heatOn(mafiaSeats)) {
+      final team = knownTeam!;
+      if (armedSkip != null && day > 1 && view.heatOn(team)) {
         return armedSkip;
       }
-      if (plain.isEmpty) return skips.first;
-      final dangerous = view.accusersOf(mafiaSeats);
+      final targets = role == Role.jester
+          ? plain.where((move) => !team.contains(move.targetSeat)).toList()
+          : plain;
+      if (targets.isEmpty) return skips.first;
+      final dangerous = view.accusersOf(team);
       final claimant = memory.claimant;
-      if (claimant != null &&
-          match.players[claimant].status == PlayerStatus.alive) {
-        for (final m in plain) {
+      if (claimant != null && view.isAlive(claimant)) {
+        for (final m in targets) {
           if (m.targetSeat == claimant) return m;
         }
       }
@@ -553,11 +599,12 @@ Move _nightMove(
       // leaving them alive. Coordinated by the same seat tie-break as the
       // ballot, so a night's kill votes converge on one name.
       return _pick<NightActionMove>(
-        plain,
+        targets,
         (m) => (dangerous.contains(m.targetSeat) ? 0 : 1000) - m.targetSeat,
         rng,
       );
 
+    case Role.guard:
     case Role.doctor:
       // «حماية النفس» when the table has been voting for us: a Doctor who dies
       // the night after being accused was the most valuable seat on the board
@@ -582,9 +629,7 @@ Move _nightMove(
     case Role.detective:
       // «فتح الملف» once there is something in it worth the table hearing.
       final armed = acts.where((m) => m.useBullet).toList();
-      if (armed.isNotEmpty &&
-          match.dayNumber > 1 &&
-          memory.mafiaKnownTo(seat).isNotEmpty) {
+      if (armed.isNotEmpty && day > 1 && memory.mafiaKnownTo(seat).isNotEmpty) {
         return _pick<NightActionMove>(
           armed,
           (m) => _investigationScore(m.targetSeat, seat, memory, view),
@@ -598,7 +643,22 @@ Move _nightMove(
         rng,
       );
 
-    case Role.jester:
+    case Role.undertaker:
+      final unread = plain
+          .where(
+            (move) =>
+                !memory.mafiaKnownTo(seat).contains(move.targetSeat) &&
+                !memory.clearKnownTo(seat).contains(move.targetSeat),
+          )
+          .toList();
+      if (unread.isEmpty) return skips.first;
+      return _pick<NightActionMove>(
+        unread,
+        (move) =>
+            view.lastPublicAccusation.containsKey(move.targetSeat) ? 1 : 0,
+        rng,
+      );
+
     case Role.citizen:
       if (plain.isEmpty) return skips.first;
       // Their own impression, published only by dying with it. This is the
@@ -617,12 +677,8 @@ Move _nightMove(
         }
       }
       return target;
-    case Role.silencer ||
-        Role.elder ||
-        Role.sniper ||
-        Role.guard ||
-        Role.undertaker:
-      throw StateError('new roles are off in this test');
+    case Role.silencer || Role.elder || Role.sniper:
+      throw StateError('the Doc 13 policy does not use this optional role');
   }
 }
 
@@ -637,7 +693,7 @@ int _accusationScore(
   int target,
   int seat,
   TownPolicy town,
-  Set<int> mafiaSeats,
+  Set<int>? knownTeam,
   _Reads reads,
   PublicView view,
 ) {
@@ -646,8 +702,8 @@ int _accusationScore(
   // deterministic, so four Mafia land on one name instead of scattering across
   // four. Coordination is the whole of what being Mafia buys you, and a
   // harness whose Mafia cannot coordinate is measuring a different game.
-  if (mafiaSeats.contains(seat)) {
-    if (mafiaSeats.contains(target)) return -10000;
+  if (knownTeam != null) {
+    if (knownTeam.contains(target)) return -10000;
     return (view.publicSuspicion[target] ?? 0) * 1000 - target;
   }
   // The opening round is the one place a living player says their impression
@@ -666,7 +722,7 @@ int _ballotScore(
   int? target,
   int seat,
   TownPolicy town,
-  Set<int> mafiaSeats,
+  Set<int>? knownTeam,
   _Memory memory,
   _Reads reads,
   PublicView view,
@@ -677,8 +733,8 @@ int _ballotScore(
   if (target == null) return -1000000;
 
   // Coordinated, for the reason given in [_accusationScore].
-  if (mafiaSeats.contains(seat)) {
-    if (mafiaSeats.contains(target)) return -500000;
+  if (knownTeam != null) {
+    if (knownTeam.contains(target)) return -500000;
     return (view.publicSuspicion[target] ?? 0) * 1000 - target;
   }
 
@@ -689,6 +745,7 @@ int _ballotScore(
   var score =
       (view.publicSuspicion[target] ?? 0) * 1000 + reads.spokenBy(seat, target);
   if (memory.claimedMafia.contains(target)) score += _claimWeight;
+  score += memory.corpseClue(target, view);
   // The one line that separates the two town policies: believe the trace.
   if (town == TownPolicy.trace && view.lastTraceTarget == target) {
     score += _traceWeight;

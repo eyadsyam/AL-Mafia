@@ -19,7 +19,7 @@ Setting switches: `jesterEnabled`, `godfatherEnabled`, `guardEnabled` and `under
 
 | Rule | Value |
 |---|---|
-| Minimum players (start values, see §9) | الحارس 6, التُّربي 6, المهرج 7, العرّاب 8 |
+| Minimum players (fixed by the §9 run, 2026-12-04) | الحارس 6, التُّربي 6, العرّاب 11. المهرج: held, see §9 (his switch stays off and he stays out of the catalog) |
 | Mafia-team seats | `mafia` + `silencer` + `godfather` + `jester` |
 | Special Mafia seats | `silencer`, `godfather` and `jester` each replace one plain Mafia seat |
 | Killer present | at least one seat must be `mafia` or `godfather` |
@@ -153,3 +153,10 @@ The Jester uses the Citizen's prompt and tile. The Godfather uses the Mafia's.
 For each new role alone, then for all four together, at table sizes 5–30 (online up to 15) under the presets fast, classic and brutal, run 10,000 engine-fuzz matches per cell. Write the Mafia win rate per cell to `build/review/role_balance.md`.
 
 The target is 40–55% with the role in, and never outside 35–60%. A role's minimum is the smallest table size where every preset stays inside 35–60%. Claude copies the final minimums into §2.
+
+**Result (2026-12-04, Doc 13 harness, 876,500 matches, `build/review/role_balance.md`).** The run judged each role by its change Δ against the same deck without it, because the harness baseline itself spans 23–74%. A minimum is the smallest size from which every larger size stays within |Δ| ≤ 5 points.
+- الحارس: 6 (brutal starts at 8). Mean Δ +0.5 to +1.5.
+- التُّربي: 6 (brutal starts at 8). Mean Δ about −0.3.
+- العرّاب: 11 fast, 10 classic, 9 brutal; one minimum of 11 for all presets. Mean Δ about +1.5.
+- المهرج: no size qualifies. He raises the Mafia win rate by about 19 points on average and up to 37. He stays held until a rule lever brings him inside |Δ| ≤ 5; the levers under test are a strict majority of living seats to vote him out, and his win counting only from Day 2.
+- All four together: +7 to +38 at every size, driven by the Jester.
