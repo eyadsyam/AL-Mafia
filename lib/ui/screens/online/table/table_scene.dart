@@ -48,6 +48,7 @@ class TableScene extends StatelessWidget {
   final GameSnapshot snapshot;
   final int? selectedSeat;
   final Set<int> selectableSeats;
+  final Set<int>? nightTargets;
   final ValueChanged<int>? onSeatTap;
 
   /// Band 3. One idea, at most two elements — see [CouncilVoice].
@@ -106,6 +107,7 @@ class TableScene extends StatelessWidget {
     required this.snapshot,
     this.selectedSeat,
     this.selectableSeats = const {},
+    this.nightTargets,
     this.onSeatTap,
     this.centre,
     this.footer,
@@ -169,6 +171,7 @@ class TableScene extends StatelessWidget {
     Map<int, double> speakingLevels = const {},
     Map<int, engine.Role> witnessRoles = const {},
     String? revealedElderMark,
+    Set<int>? nightTargets,
   }) {
     // Doc 15 §S-O13 beat 3, and the one line in this file that touches a role.
     //
@@ -213,6 +216,7 @@ class TableScene extends StatelessWidget {
             seat: player.seat,
             name: player.name,
             status: statusFor(snapshot, player, mood: mood),
+            nightTarget: nightTargets?.contains(player.seat),
             // Collapsed for the whole night by the same gate every other
             // per-seat fact goes through (doc 10 §6.3). Presence is not a
             // fact about a role, but "which seats changed while the room was
@@ -363,6 +367,7 @@ class TableScene extends StatelessWidget {
       speakingLevels: speakingLevels,
       witnessRoles: witnessRoles,
       revealedElderMark: context.l10n.elderVoteMark,
+      nightTargets: nightTargets,
     ),
     totalPlayers: snapshot.public.players.length,
     selectedSeat: selectedSeat,
@@ -523,6 +528,7 @@ class TableScene extends StatelessWidget {
                       speakingLevels: speakingLevels,
                       witnessRoles: witnessRoles,
                       revealedElderMark: context.l10n.elderVoteMark,
+                      nightTargets: nightTargets,
                     ),
                     totalPlayers: snapshot.public.players.length,
                     selectedSeat: selectedSeat,

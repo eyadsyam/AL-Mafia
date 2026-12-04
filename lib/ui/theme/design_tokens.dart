@@ -1846,6 +1846,8 @@ class MafiaTiming extends ThemeExtension<MafiaTiming> {
     required this.whisperCardDwell,
   });
 
+  static const Duration nightLockedTransition = Duration(seconds: 1);
+
   static const MafiaTiming defaults = MafiaTiming(
     holdToReveal: Duration(seconds: 2),
     dwellGate: Duration(seconds: 8),
@@ -3322,6 +3324,19 @@ abstract final class FanTokens {
 }
 
 /// «الأدوار»: presets, the big fan, role rows.
+abstract final class NightGridTokens {
+  static const int denseAbove = 15;
+  static const double compactPortraitHeight = 700;
+  static const double denseGap = 4;
+  static const double minTouchTarget = 48;
+  static const double landscapeContentWidth = 960;
+  static const int landscapeGridFlex = 3;
+  static const int landscapeControlsFlex = 2;
+  static const double hatchStroke = 1;
+  static const double hatchPitch = 5;
+  static const double hatchInset = 1;
+}
+
 abstract final class RolesTokens {
   /// One card of the fan, and the same on a short phone.
   static const Size fanCard = Size(78, 117);
@@ -3365,6 +3380,7 @@ abstract final class RolesTokens {
 
   /// The most of the screen the card sheet's words may take before they scroll.
   static const double sheetPanelMax = 0.72;
+  static const double sheetMaxWidth = 520;
   static const double sheetScrim = 0.55;
   static const double sheetBackdropAlpha = 0.28;
 }

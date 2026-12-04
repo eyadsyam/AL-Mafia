@@ -7,6 +7,8 @@ import '../engine/hints.dart';
 import '../engine/models/enums.dart' show BulletKind, Role;
 import '../engine/presets.dart';
 
+import 'friendly_error.dart';
+
 /// Convenient, non-null access to the app's strings.
 extension AppLocalizationsX on BuildContext {
   /// The localised strings for the current locale.
@@ -58,6 +60,15 @@ abstract final class EngineCopy {
         'one_sniper_only' => l10n.balanceOneSniperOnly,
         'elder_min_players' => l10n.balanceElderMinPlayers,
         'sniper_min_players' => l10n.balanceSniperMinPlayers,
+        'guard_min_players' ||
+        'undertaker_min_players' ||
+        'godfather_min_players' ||
+        'new_roles_combo_min_players' ||
+        'godfather_needs_two_mafia' ||
+        'one_guard_only' ||
+        'one_undertaker_only' ||
+        'one_godfather_only' ||
+        'no_killer' => friendlyCode(l10n, issue.code),
         _ => issue.code,
       };
 
@@ -113,11 +124,9 @@ abstract final class EngineCopy {
           Role.doctor => l10n.nightSpecialDoctor,
           Role.detective => l10n.nightSpecialDetective,
           Role.sniper => l10n.nightSpecialSniper,
-          Role.elder ||
-          Role.citizen ||
-          Role.jester ||
-          Role.guard ||
-          Role.undertaker => l10n.nightSpecialCitizen,
+          Role.guard => l10n.nightSpecialGuard,
+          Role.undertaker => l10n.nightSpecialUndertaker,
+          Role.elder || Role.citizen || Role.jester => l10n.nightSpecialCitizen,
         };
 
   /// The one line under a role's night question online (#u6).
@@ -142,11 +151,9 @@ abstract final class EngineCopy {
     Role.sniper =>
       bulletInHand ? l10n.nightLineSniper : l10n.nightLineSniperSpent,
     // Owner, 2026-10-29: the Elder's night is the Citizen's, word for word.
-    Role.elder ||
-    Role.citizen ||
-    Role.jester ||
-    Role.guard ||
-    Role.undertaker => l10n.nightLineCitizen,
+    Role.guard => l10n.nightLineDoctor,
+    Role.undertaker => l10n.nightLineDetective,
+    Role.elder || Role.citizen || Role.jester => l10n.nightLineCitizen,
   };
 
   /// A play hint's sentence (doc 13 §4.3).
@@ -260,10 +267,8 @@ abstract final class EngineCopy {
     Role.doctor => l10n.nightPromptDoctor,
     Role.detective => l10n.nightPromptDetective,
     Role.sniper => l10n.nightPromptSniper,
-    Role.elder ||
-    Role.citizen ||
-    Role.jester ||
-    Role.guard ||
-    Role.undertaker => l10n.nightPromptCitizen,
+    Role.guard => l10n.nightPromptGuard,
+    Role.undertaker => l10n.nightPromptUndertaker,
+    Role.elder || Role.citizen || Role.jester => l10n.nightPromptCitizen,
   };
 }

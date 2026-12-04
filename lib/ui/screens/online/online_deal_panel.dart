@@ -9,6 +9,7 @@ import '../../theme/design_tokens.dart';
 import '../../theme/mafia_theme.dart';
 import '../../widgets/deck/deck_public.dart';
 import '../setup/optional_roles.dart';
+import '../setup/new_roles_availability.dart';
 import '../setup/role_deal_grid.dart';
 import 'lobby_deal.dart';
 
@@ -28,6 +29,7 @@ class OnlineDealCards {
     required void Function(LobbyBase base) onBase,
     required void Function(OptionalRole role, bool on) onRole,
     int capacity = 0,
+    bool newRolesAvailable = false,
   }) {
     final l = context.l10n;
     final deal = lobbyDeal(players, settings, base: base, capacity: capacity);
@@ -35,7 +37,10 @@ class OnlineDealCards {
     final seats = lobbyDealSeats(players, capacity: capacity);
     // What is really being dealt, so a − / + moves from what the host sees.
     final now = (
-      mafia: (counts[Role.mafia] ?? 0) + (counts[Role.silencer] ?? 0),
+      mafia:
+          (counts[Role.mafia] ?? 0) +
+          (counts[Role.silencer] ?? 0) +
+          (counts[Role.godfather] ?? 0),
       detective: counts[Role.detective] ?? 0,
       doctor: counts[Role.doctor] ?? 0,
     );
@@ -43,6 +48,8 @@ class OnlineDealCards {
       if (deal.settings.silencerEnabled) OptionalRole.silencer,
       if (deal.settings.elderEnabled) OptionalRole.elder,
       if (deal.settings.sniperEnabled) OptionalRole.sniper,
+      for (final role in OptionalRole.newRoles)
+        if (role.enabled(deal.settings)) role,
     };
     final citizens = counts[Role.citizen] ?? 0;
     final canGrow = citizens > 1;
@@ -58,7 +65,7 @@ class OnlineDealCards {
     }
 
     RoleDealSpec sold(OptionalRole r, String rule) {
-      final has = owned.contains(r.code);
+      final has = r.isFree || owned.contains(r.code);
       final isOn = on.contains(r);
       final wanted = isOn || deal.skipped.contains(r);
       return RoleDealSpec(
@@ -90,7 +97,7 @@ class OnlineDealCards {
         onPlus: canGrow && (now.mafia + 1) * 2 < seats
             ? () => edit(mafia: now.mafia + 1)
             : null,
-        onMinus: now.mafia > (on.contains(OptionalRole.silencer) ? 2 : 1)
+        onMinus: now.mafia > (on.any((r) => r.replacesMafia) ? 2 : 1)
             ? () => edit(mafia: now.mafia - 1)
             : null,
       ),
@@ -120,6 +127,9 @@ class OnlineDealCards {
         OptionalRole.sniper,
         l.rolesRuleFrom(OptionalRole.sniper.minPlayers),
       ),
+      if (newRolesAvailable)
+        for (final role in OptionalRole.newRoles)
+          sold(role, l.rolesRuleFrom(role.minPlayers)),
       RoleDealSpec(
         role: Role.citizen,
         name: l.roleGroupCitizen,
@@ -336,6 +346,9 @@ class OnlineDealPanel extends ConsumerWidget {
                         settings: settings,
                         base: base,
                         owned: owned,
+                        newRolesAvailable:
+                            ref.watch(newRolesAvailableProvider).valueOrNull ==
+                            true,
                         onBase: onBase,
                         onRole: onRole,
                       ),

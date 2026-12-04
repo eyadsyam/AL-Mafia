@@ -16,6 +16,7 @@ import '../../../economy/cosmetics.dart';
 import '../../../economy/council_art.dart' show paintSeatRank;
 import '../table/table_pulse.dart';
 import 'seat_status.dart';
+import '../../../widgets/night_grid.dart' show NightTargetHatch;
 import 'council_geometry.dart';
 
 /// One seat's worth of public fact.
@@ -28,6 +29,7 @@ class CouncilSeatData {
   final int seat;
   final String? name;
   final SeatStatus status;
+  final bool? nightTarget;
 
   /// How present this player is (task 4).
   ///
@@ -117,6 +119,7 @@ class CouncilSeatData {
     required this.seat,
     required this.name,
     this.status = SeatStatus.idle,
+    this.nightTarget,
     this.presence = SeatPresence.connected,
     this.muted = false,
     this.avatar,
@@ -141,6 +144,7 @@ class CouncilSeatData {
       other.name == name &&
       other.winner == winner &&
       other.status == status &&
+      other.nightTarget == nightTarget &&
       other.presence == presence &&
       other.muted == muted &&
       other.avatar == avatar &&
@@ -161,6 +165,7 @@ class CouncilSeatData {
     seat,
     name,
     status,
+    nightTarget,
     presence,
     muted,
     avatar,
@@ -777,9 +782,11 @@ class CouncilPainter extends CustomPainter {
       SeatPresence.left => CouncilTokens.leftOpacity,
       SeatPresence.connected => 1.0,
     };
-    final statusOpacity = switch (seat.status) {
-      SeatStatus.dead => CouncilTokens.deadOpacity,
-      SeatStatus.disconnected => CouncilTokens.disconnectedOpacity,
+    final statusOpacity = switch ((seat.nightTarget, seat.status)) {
+      (true, _) => 1.0,
+      (false, _) => 1.0,
+      (null, SeatStatus.dead) => CouncilTokens.deadOpacity,
+      (null, SeatStatus.disconnected) => CouncilTokens.disconnectedOpacity,
       _ => math.min(1.0, presenceOpacity),
     };
     // Three subtractive rules, applied in the order doc 15 states them: an
@@ -801,7 +808,9 @@ class CouncilPainter extends CustomPainter {
         : statusOpacity;
 
     final scale = ui.lerpDouble(1.0, CouncilTokens.selectedScale, emphasis)!;
-    final dead = seat.status == SeatStatus.dead || tearing > 0;
+    final dead =
+        (seat.nightTarget == null && seat.status == SeatStatus.dead) ||
+        tearing > 0;
 
     canvas.save();
     canvas.translate(layout.centre.dx, layout.centre.dy);
@@ -836,6 +845,24 @@ class CouncilPainter extends CustomPainter {
       width: layout.diameter,
       height: layout.diameter,
     );
+    if (seat.nightTarget == false) {
+      final paint = Paint()..color = ringColor;
+      const inset = NightGridTokens.hatchInset;
+      const pitch = NightGridTokens.hatchPitch;
+      final marks = Rect.fromLTWH(
+        rect.left,
+        rect.bottom - pitch,
+        rect.width,
+        pitch,
+      );
+      // The same neutral ring ink is broken up at the foot of unavailable seats.
+      NightTargetHatch.draw(
+        canvas,
+        marks.deflate(inset),
+        paint.color,
+        paint.color,
+      );
+    }
     final speaking = seat.status == SeatStatus.speaking;
     // A ring that cracks for a player who left, exactly as it cracks for a
     // player who died — the seat is out of the argument either way, and one

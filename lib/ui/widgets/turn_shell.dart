@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../engine/models/enums.dart' show Role;
 import '../../app/l10n/app_localizations.dart';
 import '../theme/mafia_theme.dart';
+import '../theme/design_tokens.dart' show NightGridTokens;
 import 'fit_or_scroll.dart';
 import 'hint_slot.dart';
 import 'hold_pad.dart';
@@ -149,6 +150,7 @@ class TurnShell extends StatefulWidget {
   final ValueChanged<int> onConfirmed;
 
   final VoidCallback onPass;
+  final Duration lockedTransition;
   final VoidCallback? onNotYou;
 
   /// Builds doc 13 §4.2's Tier-1 hint, given what this screen could teach.
@@ -196,6 +198,7 @@ class TurnShell extends StatefulWidget {
     required this.choices,
     required this.onConfirmed,
     required this.onPass,
+    this.lockedTransition = Duration.zero,
     this.confirmationDetail,
     this.onNotYou,
     this.onStateChanged,
@@ -212,12 +215,14 @@ class _TurnShellState extends State<TurnShell> with TickerProviderStateMixin {
   Timer? _dwellTimer;
   Timer? _floorTimer;
   Timer? _confirmationTimer;
+  Timer? _lockedTimer;
 
   bool _revealed = false;
   bool _dwellElapsed = false;
   bool _floorElapsed = false;
   bool _confirmed = false;
   bool _confirmationElapsed = false;
+  bool _passing = false;
   int? _selectedSeat;
 
   TurnShellState? _lastReportedState;
@@ -245,6 +250,7 @@ class _TurnShellState extends State<TurnShell> with TickerProviderStateMixin {
     _floorElapsed = false;
     _confirmed = false;
     _confirmationElapsed = false;
+    _passing = false;
     _selectedSeat = null;
     _lastReportedState = null;
   }
@@ -256,6 +262,8 @@ class _TurnShellState extends State<TurnShell> with TickerProviderStateMixin {
     _floorTimer = null;
     _confirmationTimer?.cancel();
     _confirmationTimer = null;
+    _lockedTimer?.cancel();
+    _lockedTimer = null;
   }
 
   @override
@@ -306,7 +314,19 @@ class _TurnShellState extends State<TurnShell> with TickerProviderStateMixin {
   bool get _confirmEnabled =>
       _dwellElapsed && _selectedSeat != null && !_confirmed;
 
-  bool get _passEnabled => _confirmed && _floorElapsed && _confirmationElapsed;
+  bool get _passEnabled =>
+      _confirmed && _floorElapsed && _confirmationElapsed && !_passing;
+
+  void _pass() {
+    if (widget.lockedTransition == Duration.zero) {
+      widget.onPass();
+      return;
+    }
+    setState(() => _passing = true);
+    _lockedTimer = Timer(widget.lockedTransition, () {
+      if (mounted) widget.onPass();
+    });
+  }
 
   void _select(int seat) {
     if (_confirmed) return;
@@ -354,12 +374,17 @@ class _TurnShellState extends State<TurnShell> with TickerProviderStateMixin {
 
     final spacing = context.spacing;
     final state = _state;
+    final dense = widget.choices.length > NightGridTokens.denseAbove;
 
     return AppBackdrop(
       child: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: spacing.maxContentWidth),
+            constraints: BoxConstraints(
+              maxWidth: dense
+                  ? NightGridTokens.landscapeContentWidth
+                  : spacing.maxContentWidth,
+            ),
             child: Padding(
               padding: EdgeInsets.symmetric(
                 horizontal: spacing.screenMargin,
@@ -367,9 +392,18 @@ class _TurnShellState extends State<TurnShell> with TickerProviderStateMixin {
               ),
               child: LayoutBuilder(
                 builder: (context, constraints) {
+                  final landscape =
+                      constraints.maxWidth > constraints.maxHeight;
+                  final denseLandscape = dense && landscape;
+                  final densePortrait =
+                      dense &&
+                      !landscape &&
+                      constraints.maxHeight <
+                          NightGridTokens.compactPortraitHeight;
+                  final gap = densePortrait ? spacing.sm : spacing.md;
                   final header = KeyedSubtree(
                     key: TurnShell.slotHeader,
-                    child: _header(state),
+                    child: _header(state, compact: densePortrait),
                   );
                   final rail = KeyedSubtree(
                     key: TurnShell.slotRail,
@@ -391,23 +425,28 @@ class _TurnShellState extends State<TurnShell> with TickerProviderStateMixin {
                   // choices no height at all, so the choices take the left
                   // and the detail, the button and the footnote the right.
                   // The same slots, the same sizes, for every role.
-                  if (constraints.maxWidth > constraints.maxHeight) {
+                  if (landscape) {
                     return Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Expanded(
-                          flex: 3,
+                          flex: NightGridTokens.landscapeGridFlex,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              header,
-                              SizedBox(height: spacing.md),
-                              rail,
-                              SizedBox(height: spacing.md),
+                              if (!denseLandscape) ...[
+                                header,
+                                SizedBox(height: spacing.md),
+                                rail,
+                                SizedBox(height: spacing.md),
+                              ],
                               Expanded(
                                 child: KeyedSubtree(
                                   key: TurnShell.slotBody,
-                                  child: _body(state),
+                                  child: _body(
+                                    state,
+                                    promptInControls: denseLandscape,
+                                  ),
                                 ),
                               ),
                             ],
@@ -415,12 +454,21 @@ class _TurnShellState extends State<TurnShell> with TickerProviderStateMixin {
                         ),
                         SizedBox(width: spacing.lg),
                         Expanded(
-                          flex: 2,
+                          flex: NightGridTokens.landscapeControlsFlex,
                           child: FitOrScroll(
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
+                                if (denseLandscape) ...[
+                                  header,
+                                  SizedBox(height: spacing.sm),
+                                  rail,
+                                  SizedBox(height: spacing.sm),
+                                  if (state == TurnShellState.revealed ||
+                                      state == TurnShellState.selecting)
+                                    _prompt(),
+                                ],
                                 detail,
                                 SizedBox(height: spacing.md),
                                 action,
@@ -437,9 +485,9 @@ class _TurnShellState extends State<TurnShell> with TickerProviderStateMixin {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       header,
-                      SizedBox(height: spacing.md),
+                      SizedBox(height: gap),
                       rail,
-                      SizedBox(height: spacing.md),
+                      SizedBox(height: gap),
                       Expanded(
                         child: KeyedSubtree(
                           key: TurnShell.slotBody,
@@ -456,18 +504,20 @@ class _TurnShellState extends State<TurnShell> with TickerProviderStateMixin {
                               // else changes above it. It is measured, not
                               // decorative: `luminance_budget_test` fails the
                               // day one state is shorter than another.
-                              SizedBox(
-                                height: HintSlot.reservedHeight(context),
-                              ),
-                              SizedBox(height: spacing.sm),
+                              if (!densePortrait) ...[
+                                SizedBox(
+                                  height: HintSlot.reservedHeight(context),
+                                ),
+                                SizedBox(height: spacing.sm),
+                              ],
                               Expanded(child: _body(state)),
                             ],
                           ),
                         ),
                       ),
-                      SizedBox(height: spacing.md),
+                      SizedBox(height: gap),
                       detail,
-                      SizedBox(height: spacing.md),
+                      SizedBox(height: gap),
                       action,
                       SizedBox(height: spacing.sm),
                       footnote,
@@ -499,11 +549,34 @@ class _TurnShellState extends State<TurnShell> with TickerProviderStateMixin {
       height * MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.5);
 
   /// Fixed-height header. Text changes with state, never with role.
-  Widget _header(TurnShellState state) {
+  Widget _header(TurnShellState state, {required bool compact}) {
     final colors = context.colors;
     final spacing = context.spacing;
     final type = context.typography;
 
+    if (compact) {
+      return SizedBox(
+        height: spacing.xxl,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Flexible(
+              child: Text(
+                widget.playerName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: type.title.copyWith(color: colors.textPrimary),
+              ),
+            ),
+            SizedBox(width: spacing.sm),
+            Text(
+              widget.labels.turnLabel,
+              style: type.caption.copyWith(color: colors.textMuted),
+            ),
+          ],
+        ),
+      );
+    }
     return SizedBox(
       // Two lines of type, plus the gap between them, plus a little slack.
       //
@@ -565,13 +638,13 @@ class _TurnShellState extends State<TurnShell> with TickerProviderStateMixin {
     );
   }
 
-  Widget _body(TurnShellState state) {
+  Widget _body(TurnShellState state, {bool promptInControls = false}) {
     switch (state) {
       case TurnShellState.handoff:
         return _handoffPad();
       case TurnShellState.revealed:
       case TurnShellState.selecting:
-        return _gridPanel();
+        return _gridPanel(showPrompt: !promptInControls);
       case TurnShellState.confirmed:
       case TurnShellState.passUnlocked:
         return _confirmedPanel();
@@ -636,35 +709,30 @@ class _TurnShellState extends State<TurnShell> with TickerProviderStateMixin {
   /// under the confirm button and the ability control between the two. Three
   /// places to look for one decision, and at twelve players two of them were
   /// below the fold.
-  Widget _gridPanel() {
-    final colors = context.colors;
-    final spacing = context.spacing;
-    final type = context.typography;
+  Widget _prompt() => Text(
+    widget.promptText,
+    style: context.typography.title.copyWith(color: context.colors.textPrimary),
+    textAlign: TextAlign.center,
+    maxLines: 2,
+    overflow: TextOverflow.ellipsis,
+  );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          widget.promptText,
-          style: type.title.copyWith(color: colors.textPrimary),
-          textAlign: TextAlign.center,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
-        SizedBox(height: spacing.md),
-        Expanded(
-          child: KeyedSubtree(
-            key: TurnShell.slotGrid,
-            child: NightGrid(
-              choices: widget.choices,
-              selectedSeat: _selectedSeat,
-              onPick: _confirmed ? null : _select,
-            ),
+  Widget _gridPanel({required bool showPrompt}) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (showPrompt) ...[_prompt(), SizedBox(height: context.spacing.md)],
+      Expanded(
+        child: KeyedSubtree(
+          key: TurnShell.slotGrid,
+          child: NightGrid(
+            choices: widget.choices,
+            selectedSeat: _selectedSeat,
+            onPick: _confirmed ? null : _select,
           ),
         ),
-      ],
-    );
-  }
+      ),
+    ],
+  );
 
   Widget _confirmedPanel() {
     final colors = context.colors;
@@ -729,7 +797,8 @@ class _TurnShellState extends State<TurnShell> with TickerProviderStateMixin {
                   .where((c) => c.seat == picked)
                   .map((c) => c.label)
                   .firstOrNull);
-    final showDetail = detail != null && state == TurnShellState.confirmed;
+    final showDetail =
+        !_passing && detail != null && state == TurnShellState.confirmed;
 
     return SizedBox(
       // Unconditional. This is the part L-02 actually requires.
@@ -769,7 +838,7 @@ class _TurnShellState extends State<TurnShell> with TickerProviderStateMixin {
       height: _reserve(spacing.xxl + spacing.sm),
       child: FilledButton(
         key: TurnShell.actionButton,
-        onPressed: enabled ? (isPassPhase ? widget.onPass : _confirm) : null,
+        onPressed: enabled ? (isPassPhase ? _pass : _confirm) : null,
         style: FilledButton.styleFrom(
           backgroundColor: colors.accentGold,
           foregroundColor: colors.surfaceBase,

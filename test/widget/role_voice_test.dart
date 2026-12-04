@@ -17,8 +17,8 @@ import '../support/localized.dart';
 void main() {
   const listen = ValueKey('role_sheet_listen');
 
-  test('every role has its clip, for the app and for the web', () {
-    for (final role in Role.values) {
+  test('each advertised clip is bundled for the app and the web', () {
+    for (final role in Role.values.where((r) => AppRoleVoice.hasClip(r.name))) {
       final ogg = AppRoleVoice.of(role.name);
       expect(File(ogg).existsSync(), isTrue, reason: ogg);
       expect(
@@ -66,7 +66,12 @@ void main() {
     ) async {
       final audio = await open(tester, role);
       await tester.tap(find.byKey(listen));
-      expect(audio.emittedRoleVoices, [AppRoleVoice.of(role.name)]);
+      if (AppRoleVoice.hasClip(role.name)) {
+        expect(audio.emittedRoleVoices, [AppRoleVoice.of(role.name)]);
+      } else {
+        expect(tester.widget<IconButton>(find.byKey(listen)).onPressed, isNull);
+        expect(audio.emittedRoleVoices, isEmpty);
+      }
     });
   }
 

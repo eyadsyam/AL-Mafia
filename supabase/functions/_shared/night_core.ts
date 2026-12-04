@@ -1,5 +1,5 @@
 /** Pure night decision shared by the edge function and cross-engine vectors. */
-import { isMafiaTeam } from "./teams.ts";
+import { isMafiaTeam, isPrimaryKiller } from "./teams.ts";
 import { mafiaWentQuiet, saveIsTold, survivingSave } from "./bullets.ts";
 import { deriveSeed, SeedSalt, tieBreakIndex } from "./seed.ts";
 
@@ -36,10 +36,13 @@ export function resolveNightCore(input: NightCoreInput): NightCoreOutput {
 
   const alive = new Set(roster.filter((p) => p.alive).map((p) => p.user_id));
   const mafiaIds = new Set(roster.filter((p) => isMafiaTeam(p.role)).map((p) => p.user_id));
+  const byId = new Map(roster.map((p) => [p.user_id, p]));
+  let godfatherTarget: string | null = null;
   const tally = new Map<string, number>();
   for (const a of actions ?? []) {
     if (a.action !== "kill" || !a.target_id || !alive.has(a.target_id) || !alive.has(a.actor_id)) continue;
     if (mafiaIds.has(a.target_id)) continue;
+    if (byId.get(a.actor_id)?.role === "godfather") godfatherTarget = a.target_id;
     tally.set(a.target_id, (tally.get(a.target_id) ?? 0) + 1);
   }
   let victimId: string | null = null;
@@ -49,7 +52,7 @@ export function resolveNightCore(input: NightCoreInput): NightCoreOutput {
       .filter(([, v]) => v === top)
       .map(([k]) => k)
       .sort((a, b) => (seatOf.get(a) ?? 0) - (seatOf.get(b) ?? 0));
-    victimId = tied[
+    victimId = godfatherTarget && tied.includes(godfatherTarget) ? godfatherTarget : tied[
       tieBreakIndex(deriveSeed(matchSeed, SeedSalt.nightTieBreak, night), tied.length)
     ];
   }
@@ -73,13 +76,20 @@ export function resolveNightCore(input: NightCoreInput): NightCoreOutput {
 
   if (isLocked(victimId)) victimId = null;
 
+  if (victimId) {
+    const guard = actions.find((a) => a.action === "guard" &&
+      a.target_id === victimId && a.actor_id !== victimId &&
+      alive.has(a.actor_id) && byId.get(a.actor_id)?.role === "guard");
+    if (guard) victimId = isLocked(guard.actor_id) ? null : guard.actor_id;
+  }
+
   let savedId: string | null = null;
   if (victimId && protectedIds.has(victimId)) {
     savedId = victimId;
     victimId = null;
   }
 
-  const mafiosoIds = new Set(roster.filter((p) => p.role === "mafia").map((p) => p.user_id));
+  const mafiosoIds = new Set(roster.filter((p) => isPrimaryKiller(p.role)).map((p) => p.user_id));
   if (mafiaWentQuiet(actions ?? [], mafiosoIds, alive)) victimId = null;
 
   const deaths = new Set<string>();

@@ -13,6 +13,7 @@ export type Bullet = "quietNight" | "selfProtect" | "sniperShot";
 export function bulletFor(role: string | null): Bullet | null {
   switch (role) {
     case "mafia":
+    case "godfather":
       return "quietNight";
     case "doctor":
       return "selfProtect";
@@ -81,7 +82,7 @@ export async function loadTeamBulletSpent(
     .from("room_players")
     .select("user_id")
     .eq("room_id", roomId)
-    .eq("role", "mafia");
+    .in("role", ["mafia", "godfather"]);
   if (mafiosiError) throw mafiosiError;
   const { data: spent, error: spentError } = await db
     .from("night_actions")

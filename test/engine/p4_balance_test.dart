@@ -12,7 +12,7 @@ void main() {
     'the eligible grid pairs each role deck with its baseline alignment',
     () {
       final decks = grid.eligibleDecks();
-      expect(decks, hasLength(430));
+      expect(decks, hasLength(403));
       expect(
         decks.keys.where((cell) => cell.scenario == grid.baseline),
         hasLength(75),
@@ -36,7 +36,7 @@ void main() {
   test('Jester levers reuse the original decks and paired controls', () {
     final original = grid.eligibleDecks();
     final treatments = grid.eligibleDecks(grid: grid.jesterLeverScenarios);
-    expect(treatments, hasLength(357));
+    expect(treatments, hasLength(339));
     for (final MapEntry(key: cell, value: deck) in treatments.entries) {
       final control = original[grid.baselineFor(cell)]!;
       final pairedControl = treatments[grid.baselineFor(cell)]!;
@@ -121,7 +121,11 @@ void main() {
       for (final enabled in flags) {
         for (final seed in [0, 11, 29]) {
           const preset = MatchPreset.classic;
-          final roles = replaceOptionalRoles(preset.roleCounts(10), enabled)!;
+          const players = 14;
+          final roles = replaceOptionalRoles(
+            preset.roleCounts(players),
+            enabled,
+          )!;
           final settings = preset.settings.copyWith(
             jesterEnabled: enabled.jesterEnabled,
             godfatherEnabled: enabled.godfatherEnabled,
@@ -130,7 +134,7 @@ void main() {
           );
           BalanceResult play() => simulateMatch(
             preset: preset,
-            players: 10,
+            players: players,
             seed: seed,
             town: town,
             settings: settings,

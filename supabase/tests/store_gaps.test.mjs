@@ -261,7 +261,7 @@ const dbOwning = owned => ({
 });
 
 test('M4-2: the host flag of a sold role is refused unless the host owns that role', async () => {
-  assert.deepEqual(ROLE_UNLOCKS, { silencerEnabled: 'role_silencer', elderEnabled: 'role_elder', sniperEnabled: 'role_sniper' });
+  assert.deepEqual(ROLE_UNLOCKS, { silencerEnabled: 'role_silencer', elderEnabled: 'role_elder', sniperEnabled: 'role_sniper', godfatherEnabled: 'role_godfather' });
   for (const [flag, item] of Object.entries(ROLE_UNLOCKS)) {
     assert.equal(await ensureRoleAccess(dbOwning(new Set()), 'u', { [flag]: true }), false, `${flag} unowned`);
     assert.equal(await ensureRoleAccess(dbOwning(new Set([item])), 'u', { [flag]: true }), true, `${flag} owned`);

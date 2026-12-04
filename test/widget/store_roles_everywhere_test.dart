@@ -114,7 +114,7 @@ void main() {
       await loadArtwork(tester);
       phone(tester);
       final c = await pumpRoles(tester, const {});
-      for (final r in OptionalRole.values) {
+      for (final r in OptionalRole.legacyRoles) {
         expect(find.byKey(RoleDealGrid.plus(r.role)), findsNothing);
         expect(find.byKey(RoleDealGrid.lock(r.role)), findsOneWidget);
       }

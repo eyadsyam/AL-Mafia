@@ -66,6 +66,8 @@ LobbyDeal lobbyDeal(
     if (settings.silencerEnabled) OptionalRole.silencer,
     if (settings.elderEnabled) OptionalRole.elder,
     if (settings.sniperEnabled) OptionalRole.sniper,
+    for (final role in OptionalRole.newRoles)
+      if (role.enabled(settings)) role,
   };
   // The silencer works beside another Mafioso. A host who switched it on asked
   // for that, so a one-Mafioso split takes a second from the citizens, when the

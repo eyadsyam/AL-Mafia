@@ -3,6 +3,7 @@ export const cosmeticChoices: Record<string, string[]> = {
   presentationPack: ["classic", "pack_midnight_manor", "pack_old_town", "pack_moonlit_archive"],
   narratorPack: ["classic", "narrator_storyteller", "narrator_keeper", "narrator_noir"],
 };
+import { newRoles } from "./new_roles.ts";
 import { applyRulesChoice } from "./rules_choice.ts";
 /** Public lobby configuration. Shared by creation and host edits. */
 export interface RoomConfiguration {
@@ -56,6 +57,26 @@ export function roomConfiguration(body: Record<string, unknown>, current: Record
       settings.preset = incoming.preset;
     }
     if (incoming.roleCounts !== undefined) settings.roleCounts = incoming.roleCounts;
+    // A switch edit on a stored choice changes the deck atomically. The
+    // ready preset can derive its new split at deal time. A private custom
+    // choice keeps its explicit count and swaps just the requested seats.
+    if (incoming.roleCounts === undefined && settings.roleCounts !== undefined &&
+        newRoles.some(({ flag }) => incoming[flag] !== undefined && incoming[flag] !== current[flag])) {
+      if (settings.preset === "custom") {
+        const counts = { ...(settings.roleCounts as Record<string, number>) };
+        for (const { role, flag, replaces } of newRoles) {
+          if (incoming[flag] === undefined) continue;
+          const next = Number(incoming[flag] === true);
+          const taken = next - (counts[role] ?? 0);
+          if (!taken) continue;
+          counts[role] = next;
+          counts[replaces] = (counts[replaces] ?? 0) - taken;
+        }
+        settings.roleCounts = counts;
+      } else {
+        delete settings.roleCounts;
+      }
+    }
     const numbers: Record<string, number[]> = {
       maxPlayers: [5, 8, 10, 15], speechSeconds: [30, 45, 60, 90], discussionSeconds: [120, 180, 300, 420],
       confrontationSeconds: [30, 45, 60],
@@ -67,7 +88,7 @@ export function roomConfiguration(body: Record<string, unknown>, current: Record
     }
     for (const key of ["voice", "muteAllAtNight", "openVoting", "traceEnabled", "confrontationEnabled", "whisperEnabled",
       "abstainAllowed", "openingRoundEnabled", "survivorConfrontationEnabled", "bulletsEnabled", "quietNightEnabled", "selfProtectEnabled",
-      "silencerEnabled", "elderEnabled", "sniperEnabled",
+      "silencerEnabled", "elderEnabled", "sniperEnabled", ...newRoles.map(({ flag }) => flag),
       "revealNightVictimRole", "pressureCurveEnabled",
       // Doc 09 §7, default off: whisper texts shown to the room after the match.
       "revealWhisperContent"]) {

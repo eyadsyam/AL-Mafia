@@ -51,7 +51,11 @@ try {
   const tests = specified.length ? specified : (await readdir('supabase/tests')).filter(f=>f.endsWith('.sql')).sort();
   for (const file of tests) {
     try {
-      await db.exec(await readFile(`supabase/tests/${file}`, 'utf8'));
+      const path = file.replaceAll('\\', '/');
+      const migration = migrations.find((name) =>
+        path === name || path.endsWith(`/migrations/${name}`));
+      const contract = migration ? migration.replace(/^\d{14}_/, '') : file;
+      await db.exec(await readFile(`supabase/tests/${contract}`, 'utf8'));
       console.log(`PASS ${file}`);
     } catch (error) {
       failures++;

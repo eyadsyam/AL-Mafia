@@ -373,9 +373,10 @@ class _RoleCardState extends State<RoleCard> with TickerProviderStateMixin {
   /// durations, same text position.
   String get _face {
     switch (widget.role) {
-      case Role.godfather:
       case Role.mafia:
         return AppImages.cardFaceMafia;
+      case Role.godfather:
+        return AppImages.cardFaceGodfather;
       case Role.silencer:
         return AppImages.cardFaceSilencer;
       case Role.doctor:
@@ -387,10 +388,12 @@ class _RoleCardState extends State<RoleCard> with TickerProviderStateMixin {
       case Role.sniper:
         return AppImages.cardFaceSniper;
       case Role.jester:
-      case Role.guard:
-      case Role.undertaker:
       case Role.citizen:
         return AppImages.cardFaceCitizen;
+      case Role.guard:
+        return AppImages.cardFaceGuard;
+      case Role.undertaker:
+        return AppImages.cardFaceUndertaker;
     }
   }
 

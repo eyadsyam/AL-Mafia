@@ -5,7 +5,7 @@ import 'models/match_settings.dart';
 /// use the same minimums and team counts.
 enum OptionalRoleRule {
   jester(Role.jester, Role.mafia, 7),
-  godfather(Role.godfather, Role.mafia, 8),
+  godfather(Role.godfather, Role.mafia, 11),
   guard(Role.guard, Role.citizen, 6),
   undertaker(Role.undertaker, Role.citizen, 6);
 
@@ -21,6 +21,8 @@ enum OptionalRoleRule {
     undertaker => settings.undertakerEnabled,
   };
 }
+
+const int newRolesCombinationMinimum = 14;
 
 int mafiaTeamCount(Map<Role, int> counts) => counts.entries
     .where((entry) => entry.key.alignment == Alignment.mafia)
@@ -50,6 +52,14 @@ Map<Role, int>? replaceOptionalRoles(
 /// Blocking failures introduced by Doc 19. The older validation rules still
 /// run in their existing entry points.
 Iterable<String> newRoleDeckIssues(int players, Map<Role, int> counts) sync* {
+  if (players < newRolesCombinationMinimum &&
+      [
+        Role.guard,
+        Role.undertaker,
+        Role.godfather,
+      ].every((r) => (counts[r] ?? 0) > 0)) {
+    yield 'new_roles_combo_min_players';
+  }
   final mafia = mafiaTeamCount(counts);
   if (mafia > 0 &&
       (counts[Role.mafia] ?? 0) + (counts[Role.godfather] ?? 0) < 1) {

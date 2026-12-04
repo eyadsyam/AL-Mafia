@@ -1,9 +1,11 @@
+import { newRoleDeckIssue, newRoles } from "./new_roles.ts";
+
 type Settings = Record<string, unknown>;
 type RoleCounts = Record<string, number>;
 type ReadyPreset = "fast" | "classic" | "brutal";
 type Preset = ReadyPreset | "custom";
 
-const roles = ["mafia", "silencer", "doctor", "detective", "elder", "sniper", "citizen"];
+const roles = ["mafia", "silencer", "doctor", "detective", "elder", "sniper", "citizen", ...newRoles.map(({ role }) => role)];
 
 // The online fields from MatchSettings.defaults(). Legacy rooms without a
 // preset keep the defaults already applied by the individual handlers.
@@ -58,7 +60,9 @@ function readCounts(input: unknown): RoleCounts {
 }
 
 function customCounts(counts: RoleCounts, players: number, settings: Settings) {
-  const mafia = (counts.mafia ?? 0) + (counts.silencer ?? 0);
+  const issue = newRoleDeckIssue(players, counts);
+  if (issue) throw new Error(issue);
+  const mafia = (counts.mafia ?? 0) + (counts.silencer ?? 0) + (counts.godfather ?? 0);
   if (players < 5 || players > 15 || mafia < 1 || mafia * 2 >= players ||
       (counts.detective ?? 0) > 1 ||
       ((counts.silencer ?? 0) > 0 && mafia < 2)) {
@@ -68,6 +72,7 @@ function customCounts(counts: RoleCounts, players: number, settings: Settings) {
     ["silencer", "silencerEnabled", 5],
     ["elder", "elderEnabled", 6],
     ["sniper", "sniperEnabled", 7],
+    ...newRoles.map(({ role, flag, minimum }) => [role, flag, minimum] as const),
   ] as const) {
     const count = counts[role] ?? 0;
     if (count !== Number(settings[flag] === true) || (count > 0 && players < minimum)) {
@@ -97,7 +102,7 @@ export function applyRulesChoice(settings: Settings): Settings {
   if (preset === "custom") {
     customCounts(counts, players, configured);
   } else {
-    const expected = presetCounts(preset, players);
+    const expected = withNewRoles(presetCounts(preset, players), configured);
     if (roles.some((role) => (counts[role] ?? 0) !== (expected[role] ?? 0))) {
       throw new Error("role counts do not match the preset");
     }
@@ -114,5 +119,17 @@ export function storedDeal(settings: Settings, players: number): RoleCounts {
   const preset = settings.preset as Preset;
   if (settings.roleCounts !== undefined) return readCounts(settings.roleCounts);
   if (preset === "custom") throw new Error("missing custom deck");
-  return presetCounts(preset, players);
+  return withNewRoles(presetCounts(preset, players), settings);
+}
+
+function withNewRoles(counts: RoleCounts, settings: Settings): RoleCounts {
+  for (const { role, flag, replaces } of newRoles) {
+    if (settings[flag] !== true) continue;
+    if ((counts[replaces] ?? 0) < 1) throw new Error("invalid special role setup");
+    counts[replaces]--;
+    counts[role] = 1;
+  }
+  const issue = newRoleDeckIssue(Object.values(counts).reduce((a, b) => a + b, 0), counts);
+  if (issue) throw new Error(issue);
+  return counts;
 }

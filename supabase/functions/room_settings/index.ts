@@ -27,6 +27,7 @@
  * either the old rules or the new ones — never a mix.
  */
 import { fail, handler, loadMembership, ok } from "../_shared/api.ts";
+import { wantsNewRoles } from "../_shared/new_roles.ts";
 import { roomConfiguration } from "../_shared/room_configuration.ts";
 import { ensureCosmeticAccess, ensureRoleAccess, ensureScenarioAccess } from "../_shared/purchase_access.ts";
 
@@ -44,6 +45,11 @@ Deno.serve(handler(async (req, userId, db) => {
   // Validate the complete rules choice where one exists. The RPC checks
   // that the settings used for validation are still current under the lock.
   const usesRules = me.settings.preset !== undefined || body.settings?.preset !== undefined;
+  if (body.settings && wantsNewRoles(body.settings)) {
+    const { data, error } = await db.rpc("new_roles_available");
+    if (error) throw error;
+    if (!data) return fail("NEW_ROLES_DISABLED", "these roles are currently unavailable", 403);
+  }
   let patch;
   try { patch = roomConfiguration(body, usesRules ? me.settings : {}); }
   // A fixed sentence: the validator's own words never leave the function.
@@ -80,6 +86,7 @@ Deno.serve(handler(async (req, userId, db) => {
     if (message.includes("PHASE_CLOSED")) return fail("PHASE_CLOSED", "the match has started", 409);
     if (message.includes("STALE_REVISION")) return fail("STALE_REVISION", "the room changed; try again", 409);
     if (message.includes("NAME_NOT_ALLOWED")) return fail("NAME_NOT_ALLOWED", "that name is not allowed");
+    if (message.includes("NEW_ROLES_DISABLED")) return fail("NEW_ROLES_DISABLED", "these roles are currently unavailable", 403);
     if (message.includes("BAD_REQUEST")) return fail("BAD_REQUEST", "capacity below current player count");
     throw error;
   }

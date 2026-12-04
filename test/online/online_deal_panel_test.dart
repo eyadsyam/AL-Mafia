@@ -126,7 +126,8 @@ void main() {
   testWidgets('the counts shown add up to the table', (tester) async {
     await pump(tester, base: (mafia: 3, detective: 1, doctor: 2));
     var sum = 0;
-    for (final r in Role.values) {
+    for (final card in tester.widgetList<RoleDealCard>(find.byType(RoleDealCard))) {
+      final r = card.spec.role;
       final text = tester.widget<Text>(
         find.descendant(
           of: find.byKey(RoleDealGrid.count(r)),

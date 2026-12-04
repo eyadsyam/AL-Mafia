@@ -114,6 +114,20 @@ export type ErrorCode =
   | "TOO_SHORT"
   | "HANDLE_LOCKED"
   | "ROUND_CLOSED"
+  | "NEW_ROLES_DISABLED"
+  | "NEW_ROLES_CLIENT_REQUIRED"
+  | "GUARD_SELF_TARGET"
+  | "GUARD_TARGET_NOT_LIVING"
+  | "UNDERTAKER_TARGET_NOT_DEAD"
+  | "guard_min_players"
+  | "undertaker_min_players"
+  | "godfather_min_players"
+  | "new_roles_combo_min_players"
+  | "one_guard_only"
+  | "one_undertaker_only"
+  | "one_godfather_only"
+  | "godfather_needs_two_mafia"
+  | "no_killer"
   | "RULES_NOT_ALLOWED_HERE"
   | "BAD_REQUEST";
 
@@ -303,6 +317,7 @@ export function asUuid(value: unknown): string | null {
 export function actionForRole(role: string | null): string | null {
   switch (role) {
     case "mafia":
+    case "godfather":
       return "kill";
     case "silencer":
       return "silence";
@@ -310,6 +325,10 @@ export function actionForRole(role: string | null): string | null {
       return "protect";
     case "detective":
       return "investigate";
+    case "guard":
+      return "guard";
+    case "undertaker":
+      return "undertake";
     case "citizen":
     case "elder":
     case "sniper":
@@ -441,3 +460,19 @@ export function requestLogLine(path: string, result: string, ms: number): string
 function logRequest(path: string, result: string, ms: number): void {
   console.log(requestLogLine(path, result, ms));
 }
+
+// Keeping codes literal here lets the envelope audit exercise every refusal.
+export const newRoleRefusals = {
+  guard_min_players: () => fail("guard_min_players", "invalid new-role deck"),
+  undertaker_min_players: () => fail("undertaker_min_players", "invalid new-role deck"),
+  godfather_min_players: () => fail("godfather_min_players", "invalid new-role deck"),
+  new_roles_combo_min_players: () => fail("new_roles_combo_min_players", "invalid new-role deck"),
+  one_guard_only: () => fail("one_guard_only", "invalid new-role deck"),
+  one_undertaker_only: () => fail("one_undertaker_only", "invalid new-role deck"),
+  one_godfather_only: () => fail("one_godfather_only", "invalid new-role deck"),
+  godfather_needs_two_mafia: () => fail("godfather_needs_two_mafia", "invalid new-role deck"),
+  no_killer: () => fail("no_killer", "invalid new-role deck"),
+  GUARD_SELF_TARGET: () => fail("GUARD_SELF_TARGET", "invalid target for this action"),
+  GUARD_TARGET_NOT_LIVING: () => fail("GUARD_TARGET_NOT_LIVING", "invalid target for this action"),
+  UNDERTAKER_TARGET_NOT_DEAD: () => fail("UNDERTAKER_TARGET_NOT_DEAD", "invalid target for this action"),
+};

@@ -18,6 +18,7 @@ import { deadlineFor } from "./phases.ts";
 import { buildHistory } from "./history.ts";
 import { rosterFingerprint } from "./roster_fingerprint.ts";
 import { selectTrace } from "./trace.ts";
+import { wantsNewRoles } from "./new_roles.ts";
 import { isMafiaTeam } from "./teams.ts";
 import { halfDoorSeats, loadToolUses, lockedSeats, unsilenceable } from "./tools.ts";
 import { resolveNightCore } from "./night_core.ts";
@@ -164,7 +165,7 @@ export async function resolveNight(
       p_room: roomId, p_number: night,
       p_victims: deathIds, p_saved_seat: savedId ? seatOf.get(savedId) ?? null : null,
       p_archive: { victimSeat: morning.victimSeat, trace: trace?.type ?? null },
-      p_patch: { morning, outcome }, p_next: "morning",
+      p_patch: { morning, outcome, ...(outcome && wantsNewRoles(me.settings) ? { outcomeReason: null } : {}) }, p_next: "morning",
       p_deadline: deadlineFor("morning", me.settings),
       p_fingerprint: fingerprint,
     });

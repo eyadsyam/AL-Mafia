@@ -454,6 +454,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String get nightPromptSniper => 'مين بيكدب عليك الليلة؟';
 
   @override
+  String get errNewRolesClientRequired =>
+      'لازم كل اللاعبين يحدّثوا اللعبة عشان تستخدموا الأدوار دي.';
+
+  @override
+  String get nightSpecialGuard => 'مش هحرس الليلة';
+
+  @override
+  String get nightSpecialUndertaker => 'مش هكشف الليلة';
+
+  @override
   String get nightPromptGuard => 'مين عايز تحرسه الليلة؟';
 
   @override

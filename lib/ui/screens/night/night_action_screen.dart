@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../engine/models/enums.dart'
-    show Role, RoleNightAction, NightActionKind, PlayerStatus;
+    show Role, RoleNightAction, NightActionKind;
 import '../../l10n_ext.dart';
+import '../../theme/design_tokens.dart';
 import '../../widgets/night_grid.dart';
 import '../../widgets/turn_shell.dart';
 import '../match_controller.dart';
@@ -123,9 +124,8 @@ class NightActionScreen extends ConsumerWidget {
           indicatorCount: teammateVotes[seat] ?? 0,
           // A fellow Mafioso stays on the grid, dimmed like any tile that
           // cannot be chosen, so the grid keeps its shape (doc 05 rule 6).
-          selectable:
-              players[seat].status == PlayerStatus.alive &&
-              !turn.blockedTargets.contains(seat),
+          selectable: !turn.blockedTargets.contains(seat),
+          equalLightDimming: controller.snapshot.settings.undertakerEnabled,
         ),
       // The last tile, always, for every role.
       if (role == Role.doctor || role == Role.silencer)
@@ -159,7 +159,11 @@ class NightActionScreen extends ConsumerWidget {
           special: true,
           // Only the Mafia's costs anything. The Detective's and the
           // Citizen's are ordinary skips and are available every night.
-          spent: (role == Role.mafia || role == Role.sniper) && spent,
+          spent:
+              (role == Role.mafia ||
+                  role == Role.godfather ||
+                  role == Role.sniper) &&
+              spent,
         ),
     ];
 
@@ -167,6 +171,12 @@ class NightActionScreen extends ConsumerWidget {
 
     return TurnShell(
       labels: TurnShellLabels.of(l10n),
+      lockedTransition:
+          controller.snapshot.settings.guardEnabled ||
+              controller.snapshot.settings.undertakerEnabled ||
+              controller.snapshot.settings.godfatherEnabled
+          ? MafiaTiming.nightLockedTransition
+          : Duration.zero,
       // Rebuilding for a new seat must start a fresh turn clock, never inherit
       // the previous player's elapsed dwell.
       turnId: 'night-${state.dayNumber}-$actorSeat',
@@ -194,7 +204,10 @@ class NightActionScreen extends ConsumerWidget {
                 // The Mafia's skip *is* «الليلة الهادية» when they still have it:
                 // it is what makes the morning ambiguous. The other two roles are
                 // simply declining to act.
-                useBullet: role == Role.mafia && hasAbility && !spent,
+                useBullet:
+                    (role == Role.mafia || role == Role.godfather) &&
+                    hasAbility &&
+                    !spent,
                 // The Elder's tile is the reveal while it reads that way.
                 revealElder: elderReveals,
               )

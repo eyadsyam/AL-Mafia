@@ -1060,18 +1060,14 @@ void main() {
         for (final entry in counts.entries)
           if (entry.value > 0) entry.key: entry.value,
       });
-      for (final r in OptionalRole.values) {
+      for (final r in OptionalRole.legacyRoles) {
         final dealt = _seats(e, r.role).length;
         expect(
           dealt,
           on.contains(r) ? 1 : 0,
           reason: '${r.name} is dealt exactly when it is switched on',
         );
-        expect(switch (r) {
-          OptionalRole.silencer => e.match.settings.silencerEnabled,
-          OptionalRole.elder => e.match.settings.elderEnabled,
-          OptionalRole.sniper => e.match.settings.sniperEnabled,
-        }, on.contains(r));
+        expect(r.enabled(e.match.settings), on.contains(r));
       }
     }
 
@@ -1085,7 +1081,7 @@ void main() {
       };
       for (var mask = 0; mask < 8; mask++) {
         final wanted = {
-          for (final r in OptionalRole.values)
+          for (final r in OptionalRole.legacyRoles)
             if (mask & (1 << r.index) != 0) r,
         };
         final on = OptionalRole.usable(
@@ -1111,7 +1107,7 @@ void main() {
           Role.citizen: 1,
         };
         final on = OptionalRole.usable(
-          OptionalRole.values.toSet(),
+          OptionalRole.legacyRoles.toSet(),
           players: 5,
           mafia: 2,
           citizens: 1,
@@ -1258,9 +1254,9 @@ void main() {
         final out = await walkAway(
           tester,
           owns: const {'role_silencer', 'role_elder', 'role_sniper'},
-          switchOn: OptionalRole.values.toSet(),
+          switchOn: OptionalRole.legacyRoles.toSet(),
         );
-        expect(out.on, OptionalRole.values.toSet());
+        expect(out.on, OptionalRole.legacyRoles.toSet());
         expect(out.counts[Role.silencer], 1);
         expect(out.counts[Role.elder], 1);
         expect(out.counts[Role.sniper], 1);
@@ -1286,12 +1282,12 @@ void main() {
         tester,
       ) async {
         final out = await walkAway(tester, owns: const {});
-        for (final r in OptionalRole.values) {
+        for (final r in OptionalRole.legacyRoles) {
           expect(find.byKey(RoleDealGrid.plus(r.role)), findsNothing);
           expect(find.byKey(RoleDealGrid.lock(r.role)), findsOneWidget);
         }
         expect(out.on, isEmpty);
-        for (final r in OptionalRole.values) {
+        for (final r in OptionalRole.legacyRoles) {
           expect(out.counts.containsKey(r.role), isFalse);
         }
         expectDealMatches(out.counts, out.on, dealWith(out.counts, out.on));

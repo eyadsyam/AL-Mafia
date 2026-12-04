@@ -139,6 +139,9 @@ String storeRoleName(AppLocalizations l, String code) =>
       OptionalRole.silencer => l.roleSilencer,
       OptionalRole.elder => l.roleElder,
       OptionalRole.sniper => l.roleSniper,
+      OptionalRole.godfather => l.roleGodfather,
+      OptionalRole.guard => l.roleGuard,
+      OptionalRole.undertaker => l.roleUndertaker,
       null => code,
     };
 
@@ -147,6 +150,9 @@ String _roleDesc(AppLocalizations l, String code) =>
       OptionalRole.silencer => l.roleSilencerDescription,
       OptionalRole.elder => l.roleElderDescription,
       OptionalRole.sniper => l.roleSniperDescription,
+      OptionalRole.godfather => l.roleGodfatherDescription,
+      OptionalRole.guard => l.roleGuardDescription,
+      OptionalRole.undertaker => l.roleUndertakerDescription,
       null => '',
     };
 
@@ -154,6 +160,9 @@ String? _roleArt(String code) => switch (OptionalRole.byCode(code)) {
   OptionalRole.silencer => AppImages.cardFaceSilencer,
   OptionalRole.elder => AppImages.cardFaceElder,
   OptionalRole.sniper => AppImages.cardFaceSniper,
+  OptionalRole.godfather => AppImages.cardFaceGodfather,
+  OptionalRole.guard => AppImages.cardFaceGuard,
+  OptionalRole.undertaker => AppImages.cardFaceUndertaker,
   null => null,
 };
 

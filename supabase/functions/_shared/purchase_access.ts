@@ -22,6 +22,7 @@ export const ROLE_UNLOCKS: Record<string, string> = {
   silencerEnabled: "role_silencer",
   elderEnabled: "role_elder",
   sniperEnabled: "role_sniper",
+  godfatherEnabled: "role_godfather",
 };
 
 /**

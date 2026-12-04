@@ -1,0 +1,123 @@
+{
+  "night": [
+    {
+      "name": "Guard intercepts a Doctor-protected ward",
+      "roles": [
+        "mafia",
+        "guard",
+        "doctor",
+        "citizen",
+        "citizen",
+        "detective"
+      ],
+      "moves": [
+        [
+          "kill",
+          0,
+          3
+        ],
+        [
+          "guard",
+          1,
+          3
+        ],
+        [
+          "protect",
+          2,
+          3
+        ]
+      ],
+      "deaths": [
+        1
+      ],
+      "saved": null
+    },
+    {
+      "name": "Doctor saves the Guard after redirection",
+      "roles": [
+        "mafia",
+        "guard",
+        "doctor",
+        "citizen",
+        "citizen",
+        "detective"
+      ],
+      "moves": [
+        [
+          "kill",
+          0,
+          3
+        ],
+        [
+          "guard",
+          1,
+          3
+        ],
+        [
+          "protect",
+          2,
+          1
+        ]
+      ],
+      "deaths": [],
+      "saved": 1
+    },
+    {
+      "name": "Godfather breaks a tied kill tally",
+      "roles": [
+        "mafia",
+        "godfather",
+        "doctor",
+        "citizen",
+        "citizen",
+        "detective"
+      ],
+      "moves": [
+        [
+          "kill",
+          0,
+          3
+        ],
+        [
+          "kill",
+          1,
+          4
+        ]
+      ],
+      "deaths": [
+        4
+      ],
+      "saved": null
+    }
+  ],
+  "reads": [
+    {
+      "role": "godfather",
+      "action": "investigate",
+      "toolsAnswer": "godfather",
+      "spent": false,
+      "answer": "citizen"
+    },
+    {
+      "role": "godfather",
+      "action": "investigate",
+      "toolsAnswer": "godfather",
+      "spent": true,
+      "answer": "godfather"
+    },
+    {
+      "role": "godfather",
+      "action": "investigate",
+      "toolsAnswer": "unclear",
+      "spent": false,
+      "answer": "unclear"
+    },
+    {
+      "role": "godfather",
+      "action": "undertake",
+      "toolsAnswer": "unclear",
+      "spent": false,
+      "answer": "godfather"
+    }
+  ]
+}

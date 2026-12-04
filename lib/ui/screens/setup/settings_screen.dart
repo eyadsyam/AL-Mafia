@@ -151,11 +151,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (counts != null) widget.onRoleCounts?.call(counts);
   }
 
-  bool _boughtOn(OptionalRole r) => switch (r) {
-    OptionalRole.silencer => _s.silencerEnabled,
-    OptionalRole.elder => _s.elderEnabled,
-    OptionalRole.sniper => _s.sniperEnabled,
-  };
+  bool _boughtOn(OptionalRole r) => r.enabled(_s);
 
   /// [counts] with the bought roles taken back out, which is the split a
   /// preset is compared against: owning a role is not editing the split.
@@ -165,7 +161,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     for (final r in OptionalRole.values) {
       if ((out[r.role] ?? 0) <= 0) continue;
       out.remove(r.role);
-      final back = r == OptionalRole.silencer ? Role.mafia : Role.citizen;
+      final back = r.replacesMafia ? Role.mafia : Role.citizen;
       out[back] = (out[back] ?? 0) + 1;
     }
     return out;

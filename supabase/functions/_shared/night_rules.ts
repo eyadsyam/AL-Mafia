@@ -6,6 +6,8 @@
  */
 
 /** The part of a `night_actions` row these rules read. */
+import { isPrimaryKiller } from "./teams.ts";
+
 export type NightMove = {
   night?: number;
   actor_id?: string;
@@ -40,11 +42,12 @@ export function nightVictimRoles(
 export function investigationVerdict(
   existing: NightMove | null | undefined,
   requested: { action: string; targetId: string | null },
+  readAction = "investigate",
 ): InvestigationVerdict {
-  if (!existing || existing.action !== "investigate" || existing.target_id === null) {
+  if (!existing || existing.action !== readAction || existing.target_id === null) {
     return "open";
   }
-  return requested.action === "investigate" && requested.targetId === existing.target_id
+  return requested.action === readAction && requested.targetId === existing.target_id
     ? "same"
     : "refused";
 }
@@ -101,7 +104,7 @@ export function nightDefaultFor(
   livingRoles: readonly { user_id: string; role: string }[],
   actedIds: ReadonlySet<string>,
 ): "kill" | "protect" | "skip" {
-  const mafiosi = livingRoles.filter((p) => p.role === "mafia");
+  const mafiosi = livingRoles.filter((p) => isPrimaryKiller(p.role));
   const holders = mafiosi.length > 0
     ? mafiosi
     : livingRoles.filter((p) => p.role === "silencer");

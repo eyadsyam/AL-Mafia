@@ -186,6 +186,7 @@ class EconomyCapabilities {
 
   /// F8 pre-deal ready-up, negotiated by the server.
   final bool lobbyReady;
+  final bool newRoles;
 
   /// F21a: the dead read whispers (`witness.whispers`); drives the one
   /// disclosure line every player sees at the composer.
@@ -235,6 +236,7 @@ class EconomyCapabilities {
     this.metrics = false,
     this.reviewPrompt = false,
     this.lobbyReady = false,
+    this.newRoles = false,
     this.safetyV11 = false,
     this.witnessWhispers = false,
     this.purchaseDebt = 0,
@@ -282,6 +284,7 @@ class EconomyCapabilities {
       metrics: flag('metrics'),
       reviewPrompt: flag('reviewPrompt'),
       lobbyReady: flag('lobbyReady'),
+      newRoles: flag('newRoles'),
       safetyV11:
           json['safety'] is Map && (json['safety'] as Map)['v11'] == true,
       witnessWhispers:

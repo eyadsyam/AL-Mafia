@@ -153,6 +153,16 @@ class _OnlineTableFlowState extends ConsumerState<OnlineTableFlow>
   /// Reset on every phase change rather than tracked per phase, so a client
   /// that reconnects into a new phase is never left holding a stale "done".
   bool _submitted = false;
+  bool _nightDwellElapsed = false;
+  bool _showNightResponse = false;
+  bool _nightSpecialSelected = false;
+  Timer? _nightDwell;
+  Timer? _nightResponse;
+
+  bool _usesNewRoles(GameSnapshot snapshot) =>
+      snapshot.settings.guardEnabled ||
+      snapshot.settings.undertakerEnabled ||
+      snapshot.settings.godfatherEnabled;
 
   /// The online Elder has left the intent to reveal at dawn this night.
   bool _elderReveals = false;
@@ -377,6 +387,8 @@ class _OnlineTableFlowState extends ConsumerState<OnlineTableFlow>
 
   @override
   void dispose() {
+    _nightDwell?.cancel();
+    _nightResponse?.cancel();
     if (_audio.activeVoice == _selectedNarrator) {
       _audio.activeVoice = null;
     }
@@ -424,6 +436,16 @@ class _OnlineTableFlowState extends ConsumerState<OnlineTableFlow>
     _phaseAt = snapshot.phase;
     _dayAt = snapshot.dayNumber;
     _ballotRoundAt = snapshot.ballotRound;
+    _nightDwell?.cancel();
+    _nightResponse?.cancel();
+    _showNightResponse = false;
+    _nightSpecialSelected = false;
+    _nightDwellElapsed = !_usesNewRoles(snapshot);
+    if (snapshot.phase == GamePhase.night && !_nightDwellElapsed) {
+      _nightDwell = Timer(context.timing.dwellGate, () {
+        if (mounted) setState(() => _nightDwellElapsed = true);
+      });
+    }
     _selected = null;
     _submitted = false;
     // A new night starts unchosen; a reconnect mid-night reads back the
@@ -942,7 +964,10 @@ class _OnlineTableFlowState extends ConsumerState<OnlineTableFlow>
       return;
     }
     Haptics.select();
-    setState(() => _selected = _selected == seat ? null : seat);
+    setState(() {
+      _selected = _selected == seat ? null : seat;
+      _nightSpecialSelected = false;
+    });
   }
 
   Future<void> _attempt(Future<void> Function() action) async {
@@ -967,7 +992,19 @@ class _OnlineTableFlowState extends ConsumerState<OnlineTableFlow>
       if (phase == GamePhase.voting && !_snapshot.viewerVoteRecorded) {
         throw const BackendException('ACTION_NOT_SAVED', 'No ballot receipt');
       }
-      setState(() => _acknowledged = true);
+      final nightResponse =
+          phase == GamePhase.night && _usesNewRoles(_snapshot);
+      setState(() {
+        _acknowledged = true;
+        _showNightResponse = nightResponse;
+      });
+      if (nightResponse) {
+        _nightResponse = Timer(context.timing.confirmationFloor, () {
+          if (!mounted) return;
+          _controller.dismissNightAnswer();
+          setState(() => _showNightResponse = false);
+        });
+      }
       widget.onStepCommitted();
     } on BackendUnreachable {
       // The room was never told. Reported exactly as a refusal is, because to
@@ -1001,73 +1038,80 @@ class _OnlineTableFlowState extends ConsumerState<OnlineTableFlow>
     }
   }
 
-  Future<void> _confirmNight() => _attempt(() async {
-    final seat = _snapshot.viewerSeat;
-    final turn = ref.read(matchControllerProvider)?.actorTurn;
-    if (seat == null || turn == null) return;
+  Future<void> _confirmNight() async {
+    if (!_nightDwellElapsed) return;
+    await _attempt(() async {
+      final seat = _snapshot.viewerSeat;
+      final turn = ref.read(matchControllerProvider)?.actorTurn;
+      if (seat == null || turn == null) return;
 
-    // A resting Citizen holds the same pad for the same two seconds and lands
-    // on the same «waiting» line as everyone else, but there is no move to
-    // send: the server neither waits for nor records anything from them
-    // (owner, 2026-10-01).
-    if (_snapshot.phase == GamePhase.night && _rests(turn.actorRole)) {
-      return;
-    }
-
-    final target = _selected;
-    if (target == null && turn.actorRole == Role.doctor) {
-      throw const BackendException('BAD_REQUEST', 'Choose a player to protect');
-    }
-    if (target == null) {
-      // A turn with no choice, which **every** role may take (doc 05 rules 5
-      // and 6). It is the same command, the same duration and the same
-      // confirmation as a turn with one — a role that could not decline would
-      // be a role you could identify by the fact that it never did.
-      //
-      // For the Mafia it is also «الليلة الهادية» when they still hold it: the
-      // decline *is* the move, and it is what makes the morning ambiguous. For
-      // the other three it is simply declining.
-      final useBullet =
-          turn.actorRole == Role.mafia &&
-          _controller.bulletExistsFor(Role.mafia) &&
-          !_controller.currentBulletSpent;
-      try {
-        await _controller.skipNightAction(useBullet: useBullet);
-      } on BackendException catch (error) {
-        if (!useBullet || error.code != 'RATE_LIMITED') rethrow;
-        await _controller.skipNightAction(useBullet: false);
+      // A resting Citizen holds the same pad for the same two seconds and lands
+      // on the same «waiting» line as everyone else, but there is no move to
+      // send: the server neither waits for nor records anything from them
+      // (owner, 2026-10-01).
+      if (_snapshot.phase == GamePhase.night && _rests(turn.actorRole)) {
+        return;
       }
-    } else {
-      // The Doctor choosing their own seat is the self-protection, and it is
-      // the only reason a night action may name its own actor. The Sniper's
-      // chosen seat is the shot while the bullet is still in hand, as it is
-      // offline (night_action_screen): declining is the skip. The server checks
-      // the same things again with the service key.
-      final useBullet =
-          (target == seat && _canSelfProtect(turn.actorRole)) ||
-          _canShoot(turn.actorRole);
-      try {
-        await _controller.submitNightAction(
-          kind: turn.actorRole.nightAction,
-          targetSeat: target,
-          useBullet: useBullet,
+
+      final target = _selected;
+      if (target == null && turn.actorRole == Role.doctor) {
+        throw const BackendException(
+          'BAD_REQUEST',
+          'Choose a player to protect',
         );
-      } on BackendException catch (error) {
-        // The shot already gone by the server's count: the choice still stands
-        // as the Sniper's suspicion, like a Mafia skip whose quiet night is
-        // spent.
-        if (!useBullet ||
-            turn.actorRole != Role.sniper ||
-            error.code != 'RATE_LIMITED') {
-          rethrow;
+      }
+      if (target == null) {
+        // A turn with no choice, which **every** role may take (doc 05 rules 5
+        // and 6). It is the same command, the same duration and the same
+        // confirmation as a turn with one — a role that could not decline would
+        // be a role you could identify by the fact that it never did.
+        //
+        // For the Mafia it is also «الليلة الهادية» when they still hold it: the
+        // decline *is* the move, and it is what makes the morning ambiguous. For
+        // the other three it is simply declining.
+        final useBullet =
+            (turn.actorRole == Role.mafia ||
+                turn.actorRole == Role.godfather) &&
+            _controller.bulletExistsFor(turn.actorRole) &&
+            !_controller.currentBulletSpent;
+        try {
+          await _controller.skipNightAction(useBullet: useBullet);
+        } on BackendException catch (error) {
+          if (!useBullet || error.code != 'RATE_LIMITED') rethrow;
+          await _controller.skipNightAction(useBullet: false);
         }
-        await _controller.submitNightAction(
-          kind: turn.actorRole.nightAction,
-          targetSeat: target,
-        );
+      } else {
+        // The Doctor choosing their own seat is the self-protection, and it is
+        // the only reason a night action may name its own actor. The Sniper's
+        // chosen seat is the shot while the bullet is still in hand, as it is
+        // offline (night_action_screen): declining is the skip. The server checks
+        // the same things again with the service key.
+        final useBullet =
+            (target == seat && _canSelfProtect(turn.actorRole)) ||
+            _canShoot(turn.actorRole);
+        try {
+          await _controller.submitNightAction(
+            kind: turn.actorRole.nightAction,
+            targetSeat: target,
+            useBullet: useBullet,
+          );
+        } on BackendException catch (error) {
+          // The shot already gone by the server's count: the choice still stands
+          // as the Sniper's suspicion, like a Mafia skip whose quiet night is
+          // spent.
+          if (!useBullet ||
+              turn.actorRole != Role.sniper ||
+              error.code != 'RATE_LIMITED') {
+            rethrow;
+          }
+          await _controller.submitNightAction(
+            kind: turn.actorRole.nightAction,
+            targetSeat: target,
+          );
+        }
       }
-    }
-  });
+    });
+  }
 
   /// Whether this client's own seat is a legal target tonight.
   ///
@@ -1207,6 +1251,11 @@ class _OnlineTableFlowState extends ConsumerState<OnlineTableFlow>
       speakingLevels: voice?.speakingLevels ?? const {},
       selectedSeat: _selected,
       selectableSeats: _selectable(snapshot, state),
+      nightTargets:
+          snapshot.phase == GamePhase.night &&
+              snapshot.settings.undertakerEnabled
+          ? state.actorTurn?.targets.toSet()
+          : null,
       onSeatTap: _pick,
       centre: _centre(context, snapshot, state),
       spark: _spark == null
@@ -1714,6 +1763,24 @@ class _OnlineTableFlowState extends ConsumerState<OnlineTableFlow>
   /// put anything.
   /// The Elder's one button on the waiting screen: shown to a living Elder who
   /// has not revealed yet, to nobody else.
+  Widget _nightSpecial(BuildContext context, GameSnapshot snapshot, Role role) {
+    final label = EngineCopy.nightSpecial(context.l10n, role);
+    if (_nightSpecialSelected) return SelectionChip(label: label);
+    final canChoose = role != Role.doctor || _canSelfProtect(role);
+    return TextButton(
+      onPressed: canChoose
+          ? () {
+              Haptics.select();
+              setState(() {
+                _selected = role == Role.doctor ? snapshot.viewerSeat : null;
+                _nightSpecialSelected = true;
+              });
+            }
+          : null,
+      child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+    );
+  }
+
   Widget? _elderChip(
     BuildContext context,
     GameSnapshot snapshot,
@@ -1830,6 +1897,22 @@ class _OnlineTableFlowState extends ConsumerState<OnlineTableFlow>
         // No count and no names while the night runs. Doc 15 §S-O5: "how many
         // are still to act" is a fact about how many people have a move, and
         // that is a fact about roles.
+        if (_showNightResponse && turn != null) {
+          final read = state.investigateResult;
+          final line = read == null
+              ? (_names(snapshot)[_selected] ??
+                    EngineCopy.nightSpecial(l10n, turn.actorRole))
+              : switch (read.obscured) {
+                  'unclear' => l10n.investigateUnclear,
+                  'unreachable' => l10n.investigateUnreachable,
+                  _ => EngineCopy.roleName(l10n, read.revealedRole),
+                };
+          return CouncilVoice(
+            leading: own,
+            headline: l10n.onlineWaitingForTheRest,
+            support: NightSlot(line: line, chosen: null),
+          );
+        }
         if (turn == null || _submitted) {
           return CouncilVoice(
             leading: own,
@@ -1850,7 +1933,12 @@ class _OnlineTableFlowState extends ConsumerState<OnlineTableFlow>
               turn.actorRole,
               bulletInHand: !_sniperSpent(turn.actorRole),
             ),
-            chosen: _elderChip(context, snapshot, state) ?? chosen(),
+            chosen:
+                _elderChip(context, snapshot, state) ??
+                chosen() ??
+                (_usesNewRoles(snapshot)
+                    ? _nightSpecial(context, snapshot, turn.actorRole)
+                    : null),
           ),
         );
 
@@ -2204,7 +2292,9 @@ class _OnlineTableFlowState extends ConsumerState<OnlineTableFlow>
         return Center(
           key: OnlineTableFlow.confirmAction,
           child: IgnorePointer(
-            ignoring: turn.actorRole == Role.doctor && _selected == null,
+            ignoring:
+                !_nightDwellElapsed ||
+                (turn.actorRole == Role.doctor && _selected == null),
             child: HoldPad(
               key: ValueKey('night-confirm-$_attemptNumber'),
               holdDuration: context.timing.holdToReveal,

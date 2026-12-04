@@ -164,6 +164,11 @@ test('team bullet loader: two reads, the same answer as the pure rule', async ()
     from(table) {
       const q = {
         select: () => q, eq: () => q,
+        in: (column, roles) => {
+          assert.equal(column, 'role');
+          assert.deepEqual(roles, ['mafia', 'godfather']);
+          return q;
+        },
         then: (resolve) => resolve(tables[table]),
       };
       return q;

@@ -15,6 +15,7 @@ import '../../economy/my_cosmetics.dart';
 import '../../economy/store_art.dart';
 import '../../economy/wallet.dart';
 import '../setup/optional_roles.dart';
+import '../setup/new_roles_availability.dart';
 import '../setup/role_deal_grid.dart' show roleFace;
 import '../setup/role_rows.dart' show StoreDoor;
 import '../setup/scenario_store.dart';
@@ -128,7 +129,8 @@ class _RoomSettingsPanelState extends ConsumerState<RoomSettingsPanel> {
     required String flag,
   }) {
     final l10n = context.l10n;
-    final owns = ref.watch(hostOwnedRolesProvider).contains(role.code);
+    final owns =
+        role.isFree || ref.watch(hostOwnedRolesProvider).contains(role.code);
     final room = widget.snapshot.room;
     final live = widget.onChanged == null;
     final seats = lobbyDealSeats(widget.snapshot.public.players.length);
@@ -217,6 +219,8 @@ class _RoomSettingsPanelState extends ConsumerState<RoomSettingsPanel> {
     final spacing = context.spacing;
     final room = widget.snapshot.room;
     final match = widget.snapshot.settings;
+    final showNewRoles =
+        ref.watch(newRolesAvailableProvider).valueOrNull == true;
 
     String look(String code) =>
         Cosmetics.items[code]?.name(l10n) ?? l10n.cosmeticClassic;
@@ -224,6 +228,9 @@ class _RoomSettingsPanelState extends ConsumerState<RoomSettingsPanel> {
       if (match.silencerEnabled) l10n.settingSilencer,
       if (match.elderEnabled) l10n.settingElder,
       if (match.sniperEnabled) l10n.settingSniper,
+      if (showNewRoles)
+        for (final role in OptionalRole.newRoles)
+          if (role.enabled(match)) EngineCopy.roleName(l10n, role.role),
     ];
     final infoOn = [
       match.traceEnabled,
@@ -362,6 +369,19 @@ class _RoomSettingsPanelState extends ConsumerState<RoomSettingsPanel> {
                                   switchKey: RoomSettingsPanel.sniperKey,
                                   flag: 'sniperEnabled',
                                 ),
+                                if (showNewRoles)
+                                  for (final role in OptionalRole.newRoles)
+                                    _roleRow(
+                                      role: role,
+                                      label: EngineCopy.roleName(
+                                        l10n,
+                                        role.role,
+                                      ),
+                                      hint: l10n.rolesRuleFrom(role.minPlayers),
+                                      on: role.enabled(match),
+                                      switchKey: ValueKey(role.flag),
+                                      flag: role.flag,
+                                    ),
                               ],
                             ),
                             _section(

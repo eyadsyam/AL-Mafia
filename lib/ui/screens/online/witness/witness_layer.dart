@@ -329,8 +329,8 @@ String witnessActionLine(
   final l10n = context.l10n;
   return switch (a.action) {
     'kill' => l10n.witnessActionKill(actor, target),
-    'protect' => l10n.witnessActionProtect(actor, target),
-    'investigate' => l10n.witnessActionInvestigate(actor, target),
+    'protect' || 'guard' => l10n.witnessActionProtect(actor, target),
+    'investigate' || 'undertake' => l10n.witnessActionInvestigate(actor, target),
     _ => l10n.witnessActionSuspect(actor, target),
   };
 }

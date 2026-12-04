@@ -33,9 +33,11 @@ import {
   fail,
   handler,
   loadMembership,
+  newRoleRefusals,
   ok,
 } from "../_shared/api.ts";
 import { detectiveSees, loadToolUses } from "../_shared/tools.ts";
+import { newRoleTargetRefusal, privateReadAnswer } from "../_shared/new_roles.ts";
 import { isMafiaTeam } from "../_shared/teams.ts";
 import { bulletEnabled, bulletFor, loadTeamBulletSpent } from "../_shared/bullets.ts";
 import {
@@ -123,7 +125,7 @@ Deno.serve(handler(async (req, userId, db) => {
       .select("user_id", { count: "exact", head: true })
       .eq("room_id", roomId)
       .eq("alive", true)
-      .eq("role", "mafia");
+      .in("role", ["mafia", "godfather"]);
     if (killersError) throw killersError;
     if ((count ?? 0) === 0) storedAction = "kill";
   }
@@ -194,6 +196,7 @@ Deno.serve(handler(async (req, userId, db) => {
   }
 
   let targetId: string | null = null;
+  let targetRole: string | null = null;
   if (action !== "skip") {
     if (targetSeat == null) return fail("BAD_REQUEST", "a target is required");
     const { data: target, error: targetError } = await db
@@ -204,7 +207,18 @@ Deno.serve(handler(async (req, userId, db) => {
       .maybeSingle();
     if (targetError) throw targetError;
     if (!target) return fail("BAD_REQUEST", "no such seat");
-    if (!target.alive) return fail("BAD_REQUEST", "that player is dead");
+    const refusal = newRoleTargetRefusal(storedAction, target.alive, target.user_id === userId);
+    if (refusal) return newRoleRefusals[refusal]();
+    if (storedAction === "undertake") {
+      const { data: state, error } = await db.from("room_state").select("public_data")
+        .eq("room_id", roomId).eq("phase", "night").eq("phase_number", me.phaseNumber).maybeSingle();
+      if (error) throw error;
+      if (!state) return fail("PHASE_CLOSED", "the night is closed");
+      if (!state.public_data?.deadBeforeNightSeats?.includes(targetSeat)) {
+        return fail("UNDERTAKER_TARGET_NOT_DEAD", "the seat was alive when this night began");
+      }
+    }
+    if (!target.alive && storedAction !== "undertake") return fail("BAD_REQUEST", "that player is dead");
     if (target.user_id === userId && !selfProtect && storedAction !== "silence") {
       return fail("BAD_REQUEST", "not yourself");
     }
@@ -213,6 +227,7 @@ Deno.serve(handler(async (req, userId, db) => {
       return fail("BAD_REQUEST", "not a fellow mafioso");
     }
     targetId = target.user_id;
+    targetRole = target.role;
   }
 
   // RL3 - the Doctor may not cover the same player two nights running. The
@@ -236,7 +251,9 @@ Deno.serve(handler(async (req, userId, db) => {
   // arriving twice and is answered as before; a different one (or giving the
   // night up after looking) is refused. `night_action_one_investigation` holds
   // the same line for two requests that race past this read.
-  if (me.role === "detective" && (action === "investigate" || action === "skip")) {
+  const readAction = me.role === "undertaker" ? "undertake" : "investigate";
+  if ((me.role === "detective" || me.role === "undertaker") &&
+      (action === readAction || action === "skip")) {
     const { data: tonight, error: tonightError } = await db
       .from("night_actions")
       .select("action, target_id")
@@ -245,7 +262,7 @@ Deno.serve(handler(async (req, userId, db) => {
       .eq("actor_id", userId)
       .maybeSingle();
     if (tonightError) throw tonightError;
-    if (investigationVerdict(tonight, { action, targetId }) === "refused") {
+    if (investigationVerdict(tonight, { action, targetId }, readAction) === "refused") {
       return fail("RATE_LIMITED", "one investigation a night");
     }
   }
@@ -259,7 +276,13 @@ Deno.serve(handler(async (req, userId, db) => {
   // the collision the index exists to lose. A same-night resubmit *without* the
   // bullet cannot clear it either: the `night_action_keep_bullet` trigger keeps
   // `used_bullet = existing OR requested` under the row lock (M5).
-  const { error } = await db.from("night_actions").upsert({
+  const toolAnswer = action === "investigate"
+    ? detectiveSees(await loadToolUses(db, roomId), me.phaseNumber, Number(targetSeat), targetRole)
+    : null;
+  const checksGodfather = action === "investigate" && targetRole === "godfather";
+  const write = db.from("night_actions").upsert({
+    ...(checksGodfather ? { mask_eligible: toolAnswer === "godfather",
+      mask_override: toolAnswer === "godfather" ? null : toolAnswer } : {}),
     room_id: roomId,
     night: me.phaseNumber,
     actor_id: userId,
@@ -269,6 +292,9 @@ Deno.serve(handler(async (req, userId, db) => {
     action_id: asUuid(actionId),
     used_bullet: spending,
   });
+  const { data: storedRead, error } = checksGodfather
+    ? await write.select("godfather_masked, mask_override").single()
+    : await write;
   if (error) {
     // 23505 — the partial unique index. Two requests raced and this one lost.
     if (error.code === "23505") {
@@ -298,7 +324,9 @@ Deno.serve(handler(async (req, userId, db) => {
     throw error;
   }
 
-  await closeNightIfEveryoneActed(db, roomId, me.phaseNumber);
+  await closeNightIfEveryoneActed(db, roomId, me.phaseNumber,
+    me.settings.guardEnabled === true || me.settings.undertakerEnabled === true ||
+      me.settings.godfatherEnabled === true);
 
   // The Detective's answer goes back in the response to their own request and
   // nowhere else: not into `public_data`, not into a row any other client can
@@ -310,23 +338,11 @@ Deno.serve(handler(async (req, userId, db) => {
   // It is the *exact* role, matching `InvestigateResult.revealedRole`. A
   // narrower "mafia / not mafia" here would make the online Detective weaker
   // than the offline one, which is a rules change wearing a privacy costume.
-  if (action === "investigate" && targetId) {
-    const { data: target, error: peekError } = await db
-      .from("room_players")
-      .select("role")
-      .eq("room_id", roomId)
-      .eq("user_id", targetId)
-      .maybeSingle();
-    if (peekError) throw peekError;
-    // «أدوات القعدة»: a bought door, mask or face changes what is told; the
-    // client shows the string as it shows a role ("unclear" / "unreachable").
-    const seen = detectiveSees(
-      await loadToolUses(db, roomId),
-      me.phaseNumber,
-      Number(targetSeat),
-      target?.role ?? null,
-    );
-    return ok({ revealedRole: seen, bulletSpent: spending });
+  if ((action === "investigate" || action === "undertake") && targetId) {
+    const answer = privateReadAnswer(action, targetRole,
+      checksGodfather ? storedRead?.mask_override ?? "godfather" : toolAnswer,
+      storedRead?.godfather_masked === true);
+    return ok({ revealedRole: answer, bulletSpent: spending });
   }
 
   // The ack carries one fact about the caller and nothing about anybody else:
@@ -358,6 +374,7 @@ async function closeNightIfEveryoneActed(
   db: any,
   roomId: string,
   night: number,
+  withNewRoles: boolean,
 ): Promise<void> {
   const [living, acted] = await Promise.all([
     db.from("room_players").select("user_id, role").eq("room_id", roomId).eq(
@@ -391,9 +408,12 @@ async function closeNightIfEveryoneActed(
   }
   // Guarded on the phase and the night so a late write cannot pull the clock
   // of a *different* night forward.
-  await db.from("room_state")
-    .update({ phase_ends_at: new Date().toISOString() })
+  const newRoleReadAndLockMs = 4000;
+  const deadline = new Date(Date.now() + (withNewRoles ? newRoleReadAndLockMs : 0)).toISOString();
+  const update = db.from("room_state")
+    .update({ phase_ends_at: deadline })
     .eq("room_id", roomId)
     .eq("phase", "night")
     .eq("phase_number", night);
+  await (withNewRoles ? update.gt("phase_ends_at", deadline) : update);
 }

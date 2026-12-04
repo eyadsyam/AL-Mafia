@@ -438,7 +438,7 @@ void main() {
       Role.detective: 1,
       Role.citizen: 4,
     };
-    final applied = OptionalRole.apply(base, OptionalRole.values.toSet());
+    final applied = OptionalRole.apply(base, OptionalRole.legacyRoles.toSet());
     expect(applied[Role.mafia], 1);
     expect(applied[Role.silencer], 1);
     expect(applied[Role.elder], 1);

@@ -548,6 +548,7 @@ ActorTurnView? turnFor({
   required Role role,
   required List<RoomPlayer> players,
   List<String> teammateNames = const [],
+  Set<int>? deadBeforeNight,
 }) {
   // The Mafia never choose one of their own (owner, 2026-10-01). Online the
   // targets are only the *selectable* seats - every seat is still drawn - so
@@ -556,12 +557,14 @@ ActorTurnView? turnFor({
   final targets = [
     for (final p in players)
       if (p.seat != seat &&
-          p.alive &&
+          (role == Role.undertaker
+              ? !p.alive && (deadBeforeNight?.contains(p.seat) ?? true)
+              : p.alive) &&
           !(role.alignment == Alignment.mafia &&
               teammateNames.contains(p.name)))
         p.seat,
   ]..sort();
-  if (targets.isEmpty) return null;
+  if (targets.isEmpty && role != Role.undertaker) return null;
 
   final questionText = ActorTurnView.questionFor(role);
 

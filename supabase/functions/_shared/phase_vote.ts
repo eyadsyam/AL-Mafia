@@ -10,6 +10,7 @@ import { fail, ok } from "./api.ts";
 import { deadlineFor } from "./phases.ts";
 import { voteFingerprint } from "./vote_fingerprint.ts";
 import { resolveBallotCore } from "./ballot_core.ts";
+import { wantsNewRoles } from "./new_roles.ts";
 import { isMafiaTeam } from "./teams.ts";
 import { silencedSeatOf } from "./silence.ts";
 import { voteComplete } from "./phase_guards.ts";
@@ -174,6 +175,7 @@ export async function resolveVote(
           }
           : {}),
         outcome,
+        ...(outcome && wantsNewRoles(me.settings) ? { outcomeReason: null } : {}),
         // The next night starts clean; the archives are not in this list and so
         // survive (see `clearedFor`).
         ...(outcome

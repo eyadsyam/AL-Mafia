@@ -8,6 +8,7 @@ import 'package:mafia_master/ui/economy/wallet.dart';
 import 'package:mafia_master/ui/screens/online/online_session.dart';
 import 'package:mafia_master/ui/screens/setup/coin_store.dart';
 import 'package:mafia_master/ui/screens/setup/optional_roles.dart';
+import 'package:mafia_master/ui/screens/setup/new_roles_availability.dart';
 import 'package:mafia_master/ui/screens/setup/role_deal_grid.dart';
 import 'package:mafia_master/ui/screens/setup/roles_screen.dart';
 import 'package:mafia_master/ui/widgets/deck/deck_public.dart' show DeckChip;
@@ -47,6 +48,7 @@ void main() {
     int players = 8,
     Set<String> owns = const {},
     bool still = false,
+    bool newRoles = false,
     Map<Role, int>? initialCounts,
   }) async {
     final dealt = <Map<Role, int>>[];
@@ -55,6 +57,7 @@ void main() {
       ProviderScope(
         overrides: [
           walletProvider.overrideWith(() => _Owns(owns)),
+          newRolesAvailableProvider.overrideWith((ref) async => newRoles),
           onlineBackendFactoryProvider.overrideWithValue(
             () async => FakeBackend(
               roomId: 'room',
@@ -90,12 +93,14 @@ void main() {
 
   /// Every card the deal grid shows, summed: the whole table.
   int fan(WidgetTester tester) => [
-    for (final r in Role.values)
+    for (final card in tester.widgetList<RoleDealCard>(
+      find.byType(RoleDealCard),
+    ))
       int.parse(
         tester
             .widget<Text>(
               find.descendant(
-                of: find.byKey(RoleDealGrid.count(r)),
+                of: find.byKey(RoleDealGrid.count(card.spec.role)),
                 matching: find.byType(Text),
               ),
             )
@@ -181,12 +186,46 @@ void main() {
     expect(find.byKey(RoleDealGrid.count(Role.citizen)), findsOneWidget);
   });
 
+  for (final size in const [Size(640, 360), Size(800, 1280)]) {
+    testWidgets(
+      'new roles follow the release switch and open a centred sheet at $size',
+      (tester) async {
+        phone(tester, size);
+        await pump(tester, players: 13);
+        for (final role in OptionalRole.newRoles) {
+          expect(find.byKey(RoleDealGrid.card(role.role)), findsNothing);
+        }
+        await tester.pumpWidget(const SizedBox.shrink());
+        await pump(tester, players: 13, newRoles: true, owns: {'role_godfather'});
+        for (final role in OptionalRole.newRoles.take(2)) {
+          final plus = find.byKey(RoleDealGrid.plus(role.role));
+          await tester.ensureVisible(plus);
+          await tester.tap(plus);
+          await tester.pumpAndSettle();
+          expect(find.byKey(RoleDealGrid.lock(role.role)), findsNothing);
+        }
+        final addGodfather = find.byKey(RoleDealGrid.plus(Role.godfather));
+        expect(tester.widget<IconButton>(addGodfather).onPressed, isNull);
+        final godfather = find.byKey(RoleDealGrid.card(Role.godfather));
+        final art = find
+            .descendant(of: godfather, matching: find.byType(Image))
+            .first;
+        await tester.ensureVisible(art);
+        await tester.tap(art);
+        await tester.pumpAndSettle();
+        expect(find.byType(Dialog), findsOneWidget);
+        expect(find.text(arStrings.roleGodfatherDescription), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets('not owned: the row is locked and the pill opens the store', (
     tester,
   ) async {
     phone(tester, phones[1]);
     await pump(tester);
-    for (final r in OptionalRole.values) {
+    for (final r in OptionalRole.legacyRoles) {
       expect(find.byKey(RoleDealGrid.plus(r.role)), findsNothing);
       expect(find.byKey(RoleDealGrid.lock(r.role)), findsOneWidget);
     }
@@ -208,7 +247,7 @@ void main() {
       players: 8,
       owns: {'role_silencer', 'role_elder', 'role_sniper'},
     );
-    for (final r in OptionalRole.values) {
+    for (final r in OptionalRole.legacyRoles) {
       await tester.ensureVisible(find.byKey(RoleDealGrid.plus(r.role)));
       await tester.tap(find.byKey(RoleDealGrid.plus(r.role)));
       await tester.pumpAndSettle();
@@ -222,7 +261,7 @@ void main() {
     expect(counts[Role.sniper], 1);
     expect(counts[Role.citizen], 2);
     expect(counts.values.fold<int>(0, (a, b) => a + b), 8);
-    expect(out.optional.single, OptionalRole.values.toSet());
+    expect(out.optional.single, OptionalRole.legacyRoles.toSet());
   });
 
   testWidgets(

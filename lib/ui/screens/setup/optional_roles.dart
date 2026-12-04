@@ -1,5 +1,6 @@
 import '../../../engine/models/enums.dart' show Role;
 import '../../../engine/models/match_settings.dart';
+import '../../../engine/optional_roles.dart';
 
 /// The three roles that are bought, not given: the setup screens offer them
 /// only to a wallet that owns their code, and a table that turns one on swaps
@@ -9,7 +10,27 @@ import '../../../engine/models/match_settings.dart';
 enum OptionalRole {
   silencer(Role.silencer, 'role_silencer', 5),
   elder(Role.elder, 'role_elder', 6),
-  sniper(Role.sniper, 'role_sniper', 7);
+  sniper(Role.sniper, 'role_sniper', 7),
+  guard(Role.guard, 'guard', 6),
+  undertaker(Role.undertaker, 'undertaker', 6),
+  godfather(Role.godfather, 'role_godfather', 11);
+
+  static const legacyRoles = [silencer, elder, sniper];
+  static const newRoles = [guard, undertaker, godfather];
+
+  bool get isNew => newRoles.contains(this);
+  bool get isFree => this == guard || this == undertaker;
+  bool get replacesMafia => this == silencer || this == godfather;
+  String get flag => '${name}Enabled';
+
+  bool enabled(MatchSettings settings) => switch (this) {
+    silencer => settings.silencerEnabled,
+    elder => settings.elderEnabled,
+    sniper => settings.sniperEnabled,
+    guard => settings.guardEnabled,
+    undertaker => settings.undertakerEnabled,
+    godfather => settings.godfatherEnabled,
+  };
 
   final Role role;
 
@@ -36,21 +57,46 @@ enum OptionalRole {
     required int players,
     required int mafia,
     required int citizens,
-  }) => switch (this) {
-    OptionalRole.silencer => mafia < 2 ? 'silencer_needs_two_mafia' : null,
-    OptionalRole.elder =>
-      players < minPlayers
-          ? 'elder_min_players'
-          : citizens < 1
-          ? 'no_citizen_left'
-          : null,
-    OptionalRole.sniper =>
-      players < minPlayers
-          ? 'sniper_min_players'
-          : citizens < 1
-          ? 'no_citizen_left'
-          : null,
-  };
+    Set<OptionalRole> selected = const {},
+  }) {
+    if (isNew &&
+        players < newRolesCombinationMinimum &&
+        newRoles.every((role) => role == this || selected.contains(role))) {
+      return 'new_roles_combo_min_players';
+    }
+    if (replacesMafia &&
+        selected.any((r) => r != this && r.replacesMafia) &&
+        mafia < 2) {
+      return 'silencer_needs_two_mafia';
+    }
+    return switch (this) {
+      OptionalRole.godfather =>
+        players < minPlayers
+            ? 'godfather_min_players'
+            : mafia < 2
+            ? 'godfather_needs_two_mafia'
+            : null,
+      OptionalRole.guard || OptionalRole.undertaker =>
+        players < minPlayers
+            ? '${name}_min_players'
+            : citizens < 1
+            ? 'no_citizen_left'
+            : null,
+      OptionalRole.silencer => mafia < 2 ? 'silencer_needs_two_mafia' : null,
+      OptionalRole.elder =>
+        players < minPlayers
+            ? 'elder_min_players'
+            : citizens < 1
+            ? 'no_citizen_left'
+            : null,
+      OptionalRole.sniper =>
+        players < minPlayers
+            ? 'sniper_min_players'
+            : citizens < 1
+            ? 'no_citizen_left'
+            : null,
+    };
+  }
 
   /// [base] (Mafia counted as one number, silencer included) with [on]
   /// switched on: the silencer takes a Mafia seat, the others a citizen's.
@@ -58,7 +104,7 @@ enum OptionalRole {
     final out = Map<Role, int>.of(base);
     for (final r in on) {
       out[r.role] = 1;
-      if (r == OptionalRole.silencer) {
+      if (r.replacesMafia) {
         out[Role.mafia] = (out[Role.mafia] ?? 0) - 1;
       } else {
         out[Role.citizen] = (out[Role.citizen] ?? 0) - 1;
@@ -74,6 +120,9 @@ enum OptionalRole {
         silencerEnabled: on.contains(OptionalRole.silencer),
         elderEnabled: on.contains(OptionalRole.elder),
         sniperEnabled: on.contains(OptionalRole.sniper),
+        guardEnabled: on.contains(guard),
+        undertakerEnabled: on.contains(undertaker),
+        godfatherEnabled: on.contains(godfather),
       );
 
   /// Those of [wanted] that can actually be switched on for this table.
@@ -91,9 +140,10 @@ enum OptionalRole {
         players: players,
         mafia: mafia,
         citizens: left,
+        selected: out,
       );
       if (blocked != null) continue;
-      if (r != OptionalRole.silencer) left--;
+      if (!r.replacesMafia) left--;
       out.add(r);
     }
     return out;

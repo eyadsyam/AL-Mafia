@@ -390,6 +390,9 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen>
           settings.elderEnabled && owned.contains(OptionalRole.elder.code),
       sniperEnabled:
           settings.sniperEnabled && owned.contains(OptionalRole.sniper.code),
+      godfatherEnabled:
+          settings.godfatherEnabled &&
+          owned.contains(OptionalRole.godfather.code),
     );
   }
 
@@ -1152,13 +1155,7 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen>
                 base: _base,
                 onBase: (base) => setState(() => _base = base),
                 onRole: (role, on) => session.transport?.setRoomSettings(
-                  settings: {
-                    switch (role) {
-                      OptionalRole.silencer => 'silencerEnabled',
-                      OptionalRole.elder => 'elderEnabled',
-                      OptionalRole.sniper => 'sniperEnabled',
-                    }: on,
-                  },
+                  settings: {role.flag: on},
                 ),
                 onClose: () => setState(() => _dealing = false),
               ),

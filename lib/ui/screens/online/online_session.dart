@@ -732,6 +732,9 @@ class OnlineSession extends Notifier<OnlineSessionState> {
     'silencerEnabled': settings.silencerEnabled,
     'elderEnabled': settings.elderEnabled,
     'sniperEnabled': settings.sniperEnabled,
+    if (settings.guardEnabled) 'guardEnabled': true,
+    if (settings.undertakerEnabled) 'undertakerEnabled': true,
+    if (settings.godfatherEnabled) 'godfatherEnabled': true,
     'dayTieRule': settings.dayTieRule.name,
   };
 }

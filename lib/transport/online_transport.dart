@@ -1494,6 +1494,11 @@ class OnlineTransport implements GameTransport {
               role: role,
               players: _players,
               teammateNames: own.teammateNames,
+              deadBeforeNight: {
+                ...(_state?.publicData['deadBeforeNightSeats'] as List? ??
+                        const [])
+                    .whereType<int>(),
+              },
             ),
       whisperId: waiting?.id,
       whisperBody: body,

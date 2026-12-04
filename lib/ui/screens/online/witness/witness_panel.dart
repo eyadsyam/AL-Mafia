@@ -310,8 +310,8 @@ class _WitnessPanelState extends ConsumerState<WitnessPanel>
       final target = names[a.targetSeat] ?? '';
       return switch (a.action) {
         'kill' => l10n.witnessActionKill(actor, target),
-        'protect' => l10n.witnessActionProtect(actor, target),
-        'investigate' => l10n.witnessActionInvestigate(actor, target),
+        'protect' || 'guard' => l10n.witnessActionProtect(actor, target),
+        'investigate' || 'undertake' => l10n.witnessActionInvestigate(actor, target),
         _ => l10n.witnessActionSuspect(actor, target),
       };
     }

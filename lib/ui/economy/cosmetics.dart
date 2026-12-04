@@ -469,6 +469,7 @@ abstract final class Cosmetics {
     'role_silencer',
     'role_elder',
     'role_sniper',
+    'role_godfather',
   ];
 
   static bool isRole(String code) => roleCodes.contains(code);

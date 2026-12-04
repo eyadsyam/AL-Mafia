@@ -407,18 +407,28 @@ class MatchController extends Notifier<MatchUiState?> {
     // The *result* is a secret handed to one player and never broadcast - it is
     // not, and must never be, on a snapshot - so it comes back from the command
     // itself, in both modes.
+    final before = transport.snapshot;
     final result = await transport.submitNightAction(
       seat: seat,
       kind: kind,
       targetSeat: targetSeat,
       useBullet: useBullet,
     );
+    if (!transport.isAuthoritative &&
+        (transport.snapshot.phase != before.phase ||
+            transport.snapshot.dayNumber != before.dayNumber)) {
+      return;
+    }
     // The turn has already moved on; keep the outgoing actor's view on screen
     // until the pass so the shell does not change under the player's hands.
     state = _publish().copyWith(
       actorTurn: state?.actorTurn,
       investigateResult: result,
     );
+  }
+
+  void dismissNightAnswer() {
+    state = state?.copyWith(clearSecrets: true);
   }
 
   /// Records the current actor's turn with no target chosen.

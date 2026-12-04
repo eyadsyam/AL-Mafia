@@ -460,6 +460,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nightPromptSniper => 'Who is lying to you tonight?';
 
   @override
+  String get errNewRolesClientRequired =>
+      'Everyone needs to update the app to use these roles.';
+
+  @override
+  String get nightSpecialGuard => 'No guard tonight';
+
+  @override
+  String get nightSpecialUndertaker => 'No read tonight';
+
+  @override
   String get nightPromptGuard => 'Who will you guard tonight?';
 
   @override

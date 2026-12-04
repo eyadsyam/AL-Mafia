@@ -60,16 +60,16 @@ class RoleDealSpec {
 
 /// The card face for [role].
 String roleFace(Role role) => switch (role) {
-  Role.mafia || Role.godfather => AppImages.cardFaceMafia,
+  Role.mafia => AppImages.cardFaceMafia,
+  Role.godfather => AppImages.cardFaceGodfather,
   Role.silencer => AppImages.cardFaceSilencer,
   Role.detective => AppImages.cardFaceDetective,
   Role.doctor => AppImages.cardFaceDoctor,
   Role.elder => AppImages.cardFaceElder,
   Role.sniper => AppImages.cardFaceSniper,
-  Role.citizen ||
-  Role.jester ||
-  Role.guard ||
-  Role.undertaker => AppImages.cardFaceCitizen,
+  Role.citizen || Role.jester => AppImages.cardFaceCitizen,
+  Role.guard => AppImages.cardFaceGuard,
+  Role.undertaker => AppImages.cardFaceUndertaker,
 };
 
 class RoleDealGrid extends StatelessWidget {
@@ -400,13 +400,35 @@ Future<void> showRoleSheet(
   BuildContext context,
   RoleDealSpec spec, {
   bool actions = true,
-}) => showModalBottomSheet<void>(
-  context: context,
-  isScrollControlled: true,
-  backgroundColor: Colors.transparent,
-  barrierColor: Colors.black.withValues(alpha: RolesTokens.sheetScrim),
-  builder: (context) => _RoleSheet(spec: spec, actions: actions),
-);
+}) {
+  final size = MediaQuery.sizeOf(context);
+  final content = _RoleSheet(spec: spec, actions: actions);
+  final barrier = Colors.black.withValues(alpha: RolesTokens.sheetScrim);
+  if (size.width >= RolesTokens.sheetMaxWidth ||
+      size.width > size.height) {
+    return showDialog<void>(
+      context: context,
+      barrierColor: barrier,
+      builder: (context) => Dialog(
+        backgroundColor: Colors.transparent,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: RolesTokens.sheetMaxWidth,
+          ),
+          child: content,
+        ),
+      ),
+    );
+  }
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    constraints: const BoxConstraints(maxWidth: RolesTokens.sheetMaxWidth),
+    backgroundColor: Colors.transparent,
+    barrierColor: barrier,
+    builder: (context) => content,
+  );
+}
 
 class _RoleSheet extends ConsumerWidget {
   final RoleDealSpec spec;
@@ -475,154 +497,168 @@ class _RoleSheet extends ConsumerWidget {
               : l.rolesSheetRemove)
         : l.rolesSheetMore;
 
+    final art = AspectRatio(
+      aspectRatio: RolesTokens.sheetCard.aspectRatio,
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(context.radii.card),
+          border: sold
+              ? Border.all(
+                  color: VaultTokens.gold,
+                  width: RolesTokens.dealOwnedRing,
+                )
+              : null,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Image.asset(
+          roleFace(c.role),
+          fit: BoxFit.cover,
+          semanticLabel: c.name,
+        ),
+      ),
+    );
+    final details = SingleChildScrollView(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.surfaceRaised,
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(context.radii.dialog),
+          ),
+        ),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(s.lg, s.md, s.lg, s.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Flexible(
+                    child: Text(
+                      c.name,
+                      style: DeckTokens.title(
+                        type,
+                      ).copyWith(color: colors.textPrimary),
+                    ),
+                  ),
+                  // The card said out loud: the deal by sound as well as
+                  // by pictures (owner, 2026-10-29).
+                  IconButton(
+                    key: listenKey,
+                    tooltip: l.storeListen,
+                    icon: const Icon(Icons.volume_up_rounded),
+                    color: VaultTokens.gold,
+                    onPressed: AppRoleVoice.hasClip(c.role.name)
+                        ? () => ref
+                              .read(audioDirectorProvider)
+                              .sayRole(AppRoleVoice.of(c.role.name))
+                        : null,
+                  ),
+                  Text(
+                    mafiaSide ? l.roleTeamMafia : l.roleTeamTown,
+                    style: DeckTokens.meta(type).copyWith(
+                      color: mafiaSide
+                          ? colors.roleMafia
+                          : colors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(height: s.xs),
+              Text(
+                EngineCopy.roleDescription(l, c.role),
+                style: DeckTokens.body(
+                  type,
+                ).copyWith(color: colors.textPrimary),
+              ),
+              SizedBox(height: s.md),
+              Row(
+                children: [
+                  stat('${c.minPlayers}+', l.rolesSheetMinPlayers),
+                  SizedBox(width: s.sm),
+                  stat(c.max == null ? '—' : '${c.max}', l.rolesSheetMax),
+                  SizedBox(width: s.sm),
+                  stat('${c.count}', l.rolesSheetNow),
+                ],
+              ),
+              if (c.blocked != null) ...[
+                SizedBox(height: s.sm),
+                Text(
+                  c.blocked!,
+                  style: DeckTokens.meta(
+                    type,
+                  ).copyWith(color: colors.accentCrimson),
+                ),
+              ],
+              SizedBox(height: s.md),
+              if (actions && !c.locked && !sold && c.onMinus != null)
+                Padding(
+                  padding: EdgeInsets.only(bottom: s.sm),
+                  child: OutlinedButton(
+                    onPressed: () => tap(c.onMinus),
+                    child: Text(l.rolesSheetLess),
+                  ),
+                ),
+              if (!actions)
+                const SizedBox.shrink()
+              else if (c.locked)
+                StoreDoor(
+                  builder: (context, open) =>
+                      BoneButton(label: l.roleLockedPill, onPressed: open),
+                )
+              else
+                BoneButton(
+                  key: addKey,
+                  label: primaryLabel,
+                  onPressed: primaryAction == null
+                      ? null
+                      : () => tap(primaryAction),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final size = MediaQuery.sizeOf(context);
+    if (size.width > size.height) {
+      return SafeArea(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: RolesTokens.sheetCard.height,
+                ),
+                child: art,
+              ),
+            ),
+            SizedBox(width: s.md),
+            Expanded(child: details),
+          ],
+        ),
+      );
+    }
     return SafeArea(
       top: false,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // The card gives up height on a short phone so the words and the
-          // button under it always stay on screen.
           Flexible(
             child: ConstrainedBox(
               constraints: BoxConstraints(
                 maxHeight: RolesTokens.sheetCard.height,
               ),
-              child: AspectRatio(
-                aspectRatio: RolesTokens.sheetCard.aspectRatio,
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(context.radii.card),
-                    border: sold
-                        ? Border.all(
-                            color: VaultTokens.gold,
-                            width: RolesTokens.dealOwnedRing,
-                          )
-                        : null,
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Image.asset(
-                    roleFace(c.role),
-                    fit: BoxFit.cover,
-                    semanticLabel: c.name,
-                  ),
-                ),
-              ),
+              child: art,
             ),
           ),
           SizedBox(height: s.md),
-          // On the shortest phones the words scroll rather than push the
-          // button off the screen.
           ConstrainedBox(
             constraints: BoxConstraints(
-              maxHeight:
-                  MediaQuery.sizeOf(context).height * RolesTokens.sheetPanelMax,
+              maxHeight: size.height * RolesTokens.sheetPanelMax,
             ),
-            child: SingleChildScrollView(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: colors.surfaceRaised,
-                  borderRadius: BorderRadius.vertical(
-                    top: Radius.circular(context.radii.dialog),
-                  ),
-                ),
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(s.lg, s.md, s.lg, s.lg),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              c.name,
-                              style: DeckTokens.title(
-                                type,
-                              ).copyWith(color: colors.textPrimary),
-                            ),
-                          ),
-                          // The card said out loud: the deal by sound as well as
-                          // by pictures (owner, 2026-10-29).
-                          IconButton(
-                            key: listenKey,
-                            tooltip: l.storeListen,
-                            icon: const Icon(Icons.volume_up_rounded),
-                            color: VaultTokens.gold,
-                            onPressed: () => ref
-                                .read(audioDirectorProvider)
-                                .sayRole(AppRoleVoice.of(c.role.name)),
-                          ),
-                          Text(
-                            mafiaSide ? l.roleTeamMafia : l.roleTeamTown,
-                            style: DeckTokens.meta(type).copyWith(
-                              color: mafiaSide
-                                  ? colors.roleMafia
-                                  : colors.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                      SizedBox(height: s.xs),
-                      Text(
-                        EngineCopy.roleDescription(l, c.role),
-                        style: DeckTokens.body(
-                          type,
-                        ).copyWith(color: colors.textPrimary),
-                      ),
-                      SizedBox(height: s.md),
-                      Row(
-                        children: [
-                          stat('${c.minPlayers}+', l.rolesSheetMinPlayers),
-                          SizedBox(width: s.sm),
-                          stat(
-                            c.max == null ? '—' : '${c.max}',
-                            l.rolesSheetMax,
-                          ),
-                          SizedBox(width: s.sm),
-                          stat('${c.count}', l.rolesSheetNow),
-                        ],
-                      ),
-                      if (c.blocked != null) ...[
-                        SizedBox(height: s.sm),
-                        Text(
-                          c.blocked!,
-                          style: DeckTokens.meta(
-                            type,
-                          ).copyWith(color: colors.accentCrimson),
-                        ),
-                      ],
-                      SizedBox(height: s.md),
-                      if (actions && !c.locked && !sold && c.onMinus != null)
-                        Padding(
-                          padding: EdgeInsets.only(bottom: s.sm),
-                          child: OutlinedButton(
-                            onPressed: () => tap(c.onMinus),
-                            child: Text(l.rolesSheetLess),
-                          ),
-                        ),
-                      if (!actions)
-                        const SizedBox.shrink()
-                      else if (c.locked)
-                        StoreDoor(
-                          builder: (context, open) => BoneButton(
-                            label: l.roleLockedPill,
-                            onPressed: open,
-                          ),
-                        )
-                      else
-                        BoneButton(
-                          key: addKey,
-                          label: primaryLabel,
-                          onPressed: primaryAction == null
-                              ? null
-                              : () => tap(primaryAction),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+            child: details,
           ),
         ],
       ),

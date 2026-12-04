@@ -9,6 +9,7 @@ import 'package:mafia_master/ui/l10n_ext.dart';
 import 'package:mafia_master/ui/screens/match_controller.dart';
 import 'package:mafia_master/ui/screens/night/night_action_screen.dart'
     show nightPromptInkLength;
+import 'package:mafia_master/ui/screens/online/council/council_band.dart';
 import 'package:mafia_master/ui/screens/online/council/voice_band.dart';
 import 'package:mafia_master/ui/screens/online/online_table_flow.dart';
 import 'package:mafia_master/ui/widgets/hold_pad.dart';
@@ -73,16 +74,24 @@ void main() {
     Future<({Size headline, Size slot, Size pad})> measure(
       WidgetTester tester,
       Role role,
-      Size size,
-    ) async {
+      Size size, {
+      bool undertakerDeck = false,
+    }) async {
       tester.view.devicePixelRatio = 1.0;
       tester.view.physicalSize = size;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       backend = FakeBackend(
         roomId: 'room-1',
-        state: roomState(phase: 'night', phaseNumber: 1),
-        players: roster(6),
+        state: roomState(
+          phase: 'night',
+          phaseNumber: 1,
+          settings: {if (undertakerDeck) 'undertakerEnabled': true},
+          publicData: {
+            if (undertakerDeck) 'deadBeforeNightSeats': [1],
+          },
+        ),
+        players: undertakerDeck ? roster(15, dead: {1, 2}) : roster(6),
         own: OwnSeat(seat: 0, role: role.name),
       );
       transport = await OnlineTransport.connect(
@@ -145,6 +154,42 @@ void main() {
           }
         },
       );
+    }
+
+    for (final size in const [
+      Size(360, 640),
+      Size(640, 360),
+      Size(1280, 800),
+    ]) {
+      testWidgets('open-table targeting shares the night layout at $size', (
+        tester,
+      ) async {
+        Set<int> choices() => tester
+            .widget<CouncilBand>(find.byType(CouncilBand))
+            .selectableSeats;
+        final guard = await measure(
+          tester,
+          Role.guard,
+          size,
+          undertakerDeck: true,
+        );
+        expect(choices(), contains(3));
+        expect(choices(), isNot(contains(1)));
+        expect(find.text(arStrings.nightSpecialGuard), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+        final undertaker = await measure(
+          tester,
+          Role.undertaker,
+          size,
+          undertakerDeck: true,
+        );
+        expect(choices(), {1});
+        expect(find.text(arStrings.nightSpecialUndertaker), findsOneWidget);
+        expect(undertaker.slot, guard.slot);
+        expect(undertaker.pad, guard.pad);
+        expect(undertaker.headline.height, guard.headline.height);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
     }
 
     for (final role in [Role.citizen, Role.elder]) {

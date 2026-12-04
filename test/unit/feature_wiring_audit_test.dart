@@ -25,6 +25,7 @@ void main() {
       'metrics': caps.metrics,
       'reviewPrompt': caps.reviewPrompt,
       'lobbyReady': caps.lobbyReady,
+      'newRoles': caps.newRoles,
       'missions': caps.missions,
       'thursday': caps.thursday,
       'titles': caps.titles,

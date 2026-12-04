@@ -101,9 +101,6 @@ void main() {
         Role.elder: Role.citizen,
         Role.jester: Role.citizen,
         Role.godfather: Role.mafia,
-        // The Guard and Undertaker use the Citizen screen until step 3.
-        Role.guard: Role.citizen,
-        Role.undertaker: Role.citizen,
       };
       final prompts = {
         for (final role in Role.values) EngineCopy.nightPrompt(arStrings, role),

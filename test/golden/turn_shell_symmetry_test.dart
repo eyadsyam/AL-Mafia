@@ -213,13 +213,18 @@ void main() {
     testWidgets('prompts really do differ, so the check is not vacuous', (
       tester,
     ) async {
-      // The elder rests at night with the citizen's own words (owner,
-      // 2026-10-29), so the two share one prompt; every other role differs.
-      expect(
-        TurnShellHarness.naturalPrompt(Role.elder),
-        TurnShellHarness.naturalPrompt(Role.citizen),
-      );
-      final acting = Role.values.where((r) => r != Role.elder);
+      const shared = {
+        Role.elder: Role.citizen,
+        Role.jester: Role.citizen,
+        Role.godfather: Role.mafia,
+      };
+      for (final MapEntry(key: role, value: source) in shared.entries) {
+        expect(
+          TurnShellHarness.naturalPrompt(role),
+          TurnShellHarness.naturalPrompt(source),
+        );
+      }
+      final acting = Role.values.where((r) => !shared.containsKey(r));
       final prompts = acting.map(TurnShellHarness.naturalPrompt).toSet();
       expect(prompts.length, equals(acting.length));
     });

@@ -37,6 +37,19 @@ String friendlyCode(
   'NOT_READY' => l.lobbyNotReady,
   'STALE_REVISION' => l.lobbyChanged,
   'SAME_PROTECT' => l.actionSameProtect,
+  'NEW_ROLES_DISABLED' => l.errUnavailable,
+  'NEW_ROLES_CLIENT_REQUIRED' => l.errNewRolesClientRequired,
+  'GUARD_SELF_TARGET' ||
+  'GUARD_TARGET_NOT_LIVING' ||
+  'UNDERTAKER_TARGET_NOT_DEAD' => l.errNotAllowed,
+  'guard_min_players' || 'undertaker_min_players' => l.rolesRuleFrom(6),
+  'godfather_min_players' => l.rolesRuleFrom(11),
+  'new_roles_combo_min_players' => l.rolesRuleFrom(14),
+  'godfather_needs_two_mafia' => l.balanceSilencerNeedsTwoMafia,
+  'one_guard_only' ||
+  'one_undertaker_only' ||
+  'one_godfather_only' => l.rolesRuleOne,
+  'no_killer' => l.errNotAllowed,
   'IN_MATCH' => l.errInRoom,
   'NAME_NOT_ALLOWED' => l.onlineNameNotAllowed,
   'ACCOUNT_RESTRICTED' => l.onlineAccountRestricted,

@@ -6,6 +6,7 @@
  * target resolution and tomorrow's trace.
  */
 import { fail, generateCode, handler, newMatchSeed, ok } from "../_shared/api.ts";
+import { wantsNewRoles } from "../_shared/new_roles.ts";
 import { roomConfiguration } from "../_shared/room_configuration.ts";
 import { ensureCosmeticAccess, ensureRoleAccess, ensureScenarioAccess } from "../_shared/purchase_access.ts";
 
@@ -14,6 +15,7 @@ Deno.serve(handler(async (req, userId, db) => {
   const name = String(body.name ?? "").trim();
   if (!name) return fail("BAD_REQUEST", "a display name is required");
   if (name.length > 20) return fail("BAD_REQUEST", "display name too long");
+  const suppliedSettings = body.settings !== undefined;
   const explicitChoice = body.settings?.preset !== undefined;
   if (body.settings === undefined) {
     const { data, error } = await db.from("council_preferences")
@@ -25,6 +27,16 @@ Deno.serve(handler(async (req, userId, db) => {
       body.settings = saved.preset === "custom" && body.visibility === "public"
         ? { preset: "classic" }
         : saved;
+    }
+  }
+  if (wantsNewRoles(body.settings ?? {})) {
+    const { data, error } = await db.rpc("new_roles_available");
+    if (error) throw error;
+    if (!data) {
+      if (explicitChoice || suppliedSettings) {
+        return fail("NEW_ROLES_DISABLED", "these roles are currently unavailable", 403);
+      }
+      body.settings = { preset: "classic" };
     }
   }
   let configuration;
@@ -57,6 +69,9 @@ Deno.serve(handler(async (req, userId, db) => {
 
     if (error) {
       if (error.code === "23505") continue;
+      if (error.message?.includes("NEW_ROLES_DISABLED")) {
+        return fail("NEW_ROLES_DISABLED", "these roles are currently unavailable", 403);
+      }
       if (error.message?.includes("NEW_ROOMS_PAUSED")) {
         return fail("NEW_ROOMS_PAUSED", "new rooms are temporarily paused", 503);
       }

@@ -20,6 +20,12 @@ abstract final class AppImages {
   static const String cardFaceDoctor = 'assets/images/card_face_doctor.webp';
   static const String cardFaceElder = 'assets/images/card_face_elder.webp';
   static const String cardFaceMafia = 'assets/images/card_face_mafia.webp';
+  // Temporary copies in their final asset slots, pending approved role art.
+  static const String cardFaceGuard = 'assets/images/card_face_guard.webp';
+  static const String cardFaceUndertaker =
+      'assets/images/card_face_undertaker.webp';
+  static const String cardFaceGodfather =
+      'assets/images/card_face_godfather.webp';
   static const String cardFaceSilencer =
       'assets/images/card_face_silencer.webp';
   static const String cardFaceSniper = 'assets/images/card_face_sniper.webp';
@@ -362,6 +368,16 @@ abstract final class AppVideo {
 /// Each role's card read out in the deal's «اسمع» (tool/voice/render_v2.mjs
 /// --only roles). A public setup surface only, never a private turn.
 abstract final class AppRoleVoice {
+  static bool hasClip(String roleName) => const {
+    'mafia',
+    'silencer',
+    'doctor',
+    'detective',
+    'elder',
+    'sniper',
+    'citizen',
+  }.contains(roleName);
+
   static String of(String roleName) => 'assets/voice/roles/$roleName.ogg';
 }
 

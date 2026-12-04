@@ -5,6 +5,7 @@ import '../../data/player_profile.dart';
 import '../../platform/audio_director.dart';
 import '../l10n_ext.dart';
 import '../screens/setup/optional_roles.dart';
+import '../screens/setup/new_roles_availability.dart';
 import '../screens/setup/role_deal_grid.dart';
 import '../theme/design_tokens.dart';
 import '../theme/mafia_theme.dart';
@@ -126,10 +127,15 @@ class _Hub extends ConsumerWidget {
     final s = context.spacing;
     final unlimited = ref.watch(allAccessProvider) || wallet.allAccess;
     final me = ref.watch(playerProfileProvider).valueOrNull?.name;
-    final roles = [
+    final showNewRoles =
+        ref.watch(newRolesAvailableProvider).valueOrNull == true;
+    final availableRoles = [
       for (final r in OptionalRole.values)
-        if (wallet.owned.contains(r.code)) r,
+        if (!r.isNew || showNewRoles) r,
     ];
+    final roles = availableRoles
+        .where((r) => r.isFree || wallet.owned.contains(r.code))
+        .toList();
     final narrator = _equipped(wallet, CosmeticSlot.narrator);
     final pack = _equipped(wallet, CosmeticSlot.roomPack);
     final frame = _equipped(wallet, CosmeticSlot.frame);
@@ -231,16 +237,16 @@ class _Hub extends ConsumerWidget {
                 SizedBox(
                   width:
                       MyVaultTokens.fanCard.width + 2 * MyVaultTokens.fanSpread,
-                  child: _RoleFan(roles: OptionalRole.values, owned: roles),
+                  child: _RoleFan(
+                    roles: availableRoles.where((role) => !role.isNew).toList(),
+                    owned: roles,
+                  ),
                 ),
                 SizedBox(width: s.md),
                 Expanded(
                   child: label(
                     l.vaultRolesTitle,
-                    l.vaultRolesActive(
-                      roles.length,
-                      OptionalRole.values.length,
-                    ),
+                    l.vaultRolesActive(roles.length, availableRoles.length),
                   ),
                 ),
               ],
@@ -468,14 +474,18 @@ class _Where extends StatelessWidget {
   }
 }
 
-class _RolesRoom extends StatelessWidget {
+class _RolesRoom extends ConsumerWidget {
   final WalletState wallet;
   const _RolesRoom({required this.wallet});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
     final s = context.spacing;
+    final showNewRoles =
+        ref.watch(newRolesAvailableProvider).valueOrNull == true;
+    bool owns(OptionalRole role) =>
+        role.isFree || wallet.owned.contains(role.code);
     return ListView(
       padding: EdgeInsets.all(s.md),
       children: [
@@ -491,16 +501,17 @@ class _RolesRoom extends StatelessWidget {
         RoleDealGrid(
           cards: [
             for (final r in OptionalRole.values)
-              RoleDealSpec(
-                role: r.role,
-                name: EngineCopy.roleName(l, r.role),
-                count: wallet.owned.contains(r.code) ? 1 : 0,
-                rule: l.rolesRuleFrom(r.minPlayers),
-                owned: wallet.owned.contains(r.code),
-                locked: !wallet.owned.contains(r.code),
-                minPlayers: r.minPlayers,
-                max: 1,
-              ),
+              if (!r.isNew || showNewRoles)
+                RoleDealSpec(
+                  role: r.role,
+                  name: EngineCopy.roleName(l, r.role),
+                  count: owns(r) ? 1 : 0,
+                  rule: l.rolesRuleFrom(r.minPlayers),
+                  owned: owns(r),
+                  locked: !owns(r),
+                  minPlayers: r.minPlayers,
+                  max: 1,
+                ),
           ],
         ),
       ],

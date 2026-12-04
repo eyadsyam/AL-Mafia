@@ -16,8 +16,8 @@ const use = (seat, tool_code, phase_number, extra = {}) => ({
 });
 
 // 3. one team helper.
-assert.deepEqual([...MAFIA_TEAM_ROLES], ['mafia', 'silencer']);
-assert.ok(isMafiaTeam('silencer') && isMafiaTeam('mafia'));
+assert.deepEqual([...MAFIA_TEAM_ROLES], ['mafia', 'silencer', 'godfather']);
+assert.ok(isMafiaTeam('silencer') && isMafiaTeam('mafia') && isMafiaTeam('godfather'));
 assert.ok(!isMafiaTeam('citizen') && !isMafiaTeam(null) && !isMafiaTeam('sniper'));
 assert.equal(whisperAnswer(use(0, 'sense', 1, { target_seats: [3] }), () => 'silencer'), true);
 for (const file of ['resolve_night', 'resolve_vote', 'my_team', 'advance_phase', 'submit_night_action']) {

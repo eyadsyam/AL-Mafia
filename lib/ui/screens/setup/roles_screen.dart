@@ -1,3 +1,4 @@
+import '../../../engine/optional_roles.dart' show newRolesCombinationMinimum;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,6 +14,7 @@ import '../../theme/mafia_theme.dart';
 import '../../widgets/deck/deck_public.dart';
 import '../online/online_session.dart' show SupabaseConfig;
 import 'optional_roles.dart';
+import 'new_roles_availability.dart';
 import 'role_deal_grid.dart';
 
 /// «الأدوار» (S-03): who is dealt what, before the cards are.
@@ -99,8 +101,7 @@ class _RolesScreenState extends ConsumerState<RolesScreen> {
         if ((counts[r.role] ?? 0) > 0) r,
     };
     final mafia =
-        (counts[Role.mafia] ?? 0) +
-        (on.contains(OptionalRole.silencer) ? 1 : 0);
+        (counts[Role.mafia] ?? 0) + on.where((r) => r.replacesMafia).length;
     if (mafia < 1) return false;
     _mafia = mafia;
     _detective = counts[Role.detective] ?? 0;
@@ -140,15 +141,14 @@ class _RolesScreenState extends ConsumerState<RolesScreen> {
     final kept = ref.read(ownedRolesProvider);
     return {
       for (final r in _on)
-        if (wallet != null
-            ? wallet.owned.contains(r.code)
-            : kept.contains(r.code))
+        if ((!r.isNew ||
+                ref.read(newRolesAvailableProvider).valueOrNull == true) &&
+            (r.isFree || (wallet?.owned ?? kept).contains(r.code)))
           r,
     };
   }
 
-  int get _taken =>
-      _effectiveOn.where((r) => r != OptionalRole.silencer).length;
+  int get _taken => _effectiveOn.where((r) => !r.replacesMafia).length;
   int get _citizens => _baseCitizens - _taken;
 
   Map<Role, int> get _counts => OptionalRole.apply({
@@ -186,27 +186,31 @@ class _RolesScreenState extends ConsumerState<RolesScreen> {
   bool _owns(OptionalRole r) {
     final wallet = ref.watch(walletProvider).valueOrNull;
     final kept = ref.watch(ownedRolesProvider);
-    return wallet != null
-        ? wallet.owned.contains(r.code)
-        : kept.contains(r.code);
+    return r.isFree || (wallet?.owned ?? kept).contains(r.code);
   }
 
   /// Why [r] cannot join this table now, in the balance guard's words.
   String? _blocked(OptionalRole r) {
     final l = context.l10n;
-    final others = _effectiveOn
-        .where((o) => o != r && o != OptionalRole.silencer)
-        .length;
+    final others = _effectiveOn.where((o) => o != r && !o.replacesMafia).length;
     final code = r.blockedBy(
       players: _n,
       mafia: _mafia,
       citizens: _baseCitizens - others,
+      selected: _effectiveOn,
     );
     return switch (code) {
       null => null,
       'silencer_needs_two_mafia' => l.balanceSilencerNeedsTwoMafia,
       'elder_min_players' => l.balanceElderMinPlayers,
       'sniper_min_players' => l.balanceSniperMinPlayers,
+      'guard_min_players' ||
+      'undertaker_min_players' ||
+      'godfather_min_players' => l.rolesRuleFrom(r.minPlayers),
+      'new_roles_combo_min_players' => l.rolesRuleFrom(
+        newRolesCombinationMinimum,
+      ),
+      'godfather_needs_two_mafia' => l.balanceSilencerNeedsTwoMafia,
       _ => l.rolesNoCitizenLeft,
     };
   }
@@ -243,7 +247,7 @@ class _RolesScreenState extends ConsumerState<RolesScreen> {
         onPlus: canGrow && (_mafia + 1) * 2 < _n
             ? () => _edit(() => _mafia++)
             : null,
-        onMinus: _mafia > (_effectiveOn.contains(OptionalRole.silencer) ? 2 : 1)
+        onMinus: _mafia > (_effectiveOn.any((r) => r.replacesMafia) ? 2 : 1)
             ? () => _edit(() => _mafia--)
             : null,
       ),
@@ -272,6 +276,9 @@ class _RolesScreenState extends ConsumerState<RolesScreen> {
         OptionalRole.sniper,
         l.rolesRuleFrom(OptionalRole.sniper.minPlayers),
       ),
+      if (ref.watch(newRolesAvailableProvider).valueOrNull == true)
+        for (final role in OptionalRole.newRoles)
+          _sold(role, l.rolesRuleFrom(role.minPlayers)),
       RoleDealSpec(
         role: Role.citizen,
         name: l.roleGroupCitizen,

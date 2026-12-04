@@ -80,7 +80,7 @@ const literal = /^("([^"\\]|\\.)*"|'([^'\\]|\\.)*')$/;
 const api = readFileSync(join(root, '_shared', 'api.ts'), 'utf8');
 const union = api.match(/type ErrorCode\s*=([\s\S]*?);/);
 assert.ok(union, 'ErrorCode union not found in _shared/api.ts');
-const codes = new Set([...union[1].matchAll(/"([A-Z_]+)"/g)].map((m) => m[1]));
+const codes = new Set([...union[1].matchAll(/"([A-Za-z][A-Za-z0-9_]+)"/g)].map((m) => m[1]));
 
 // The envelope itself: exactly {error, message, requestId}, nothing else
 // serialised. The request id is minted per request (request_envelope.test.mjs

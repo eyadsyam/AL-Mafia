@@ -1,3 +1,4 @@
+import '../../../engine/optional_roles.dart' show newRolesCombinationMinimum;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,6 +12,7 @@ import '../../widgets/deck/deck_public.dart';
 import '../online/online_session.dart' show SupabaseConfig;
 import 'coin_store.dart';
 import 'optional_roles.dart';
+import 'new_roles_availability.dart';
 
 /// One role as a row of the roles list: the face in its arched window, the
 /// name and its one-line power, and whatever controls it at the end.
@@ -258,6 +260,7 @@ class _OptionalRoleRowsState extends ConsumerState<OptionalRoleRows> {
       OptionalRole.silencer => l.settingSilencer,
       OptionalRole.elder => l.settingElder,
       OptionalRole.sniper => l.settingSniper,
+      _ => EngineCopy.roleName(l, r.role),
     };
   }
 
@@ -267,6 +270,7 @@ class _OptionalRoleRowsState extends ConsumerState<OptionalRoleRows> {
       OptionalRole.silencer => l.settingSilencerHint,
       OptionalRole.elder => l.settingElderHint,
       OptionalRole.sniper => l.settingSniperHint,
+      _ => l.rolesRuleFrom(r.minPlayers),
     };
   }
 
@@ -274,23 +278,34 @@ class _OptionalRoleRowsState extends ConsumerState<OptionalRoleRows> {
     OptionalRole.silencer => AppImages.cardFaceSilencer,
     OptionalRole.elder => AppImages.cardFaceElder,
     OptionalRole.sniper => AppImages.cardFaceSniper,
+    OptionalRole.godfather => AppImages.cardFaceGodfather,
+    OptionalRole.guard => AppImages.cardFaceGuard,
+    OptionalRole.undertaker => AppImages.cardFaceUndertaker,
   };
 
   String? _blocked(OptionalRole r) {
     final l = context.l10n;
     final others = widget.selected
-        .where((o) => o != r && o != OptionalRole.silencer)
+        .where((o) => o != r && !o.replacesMafia)
         .length;
     final code = r.blockedBy(
       players: widget.players,
       mafia: widget.mafia,
       citizens: widget.citizens - others,
+      selected: widget.selected,
     );
     return switch (code) {
       null => null,
       'silencer_needs_two_mafia' => l.balanceSilencerNeedsTwoMafia,
       'elder_min_players' => l.balanceElderMinPlayers,
       'sniper_min_players' => l.balanceSniperMinPlayers,
+      'guard_min_players' ||
+      'undertaker_min_players' ||
+      'godfather_min_players' => l.rolesRuleFrom(r.minPlayers),
+      'new_roles_combo_min_players' => l.rolesRuleFrom(
+        newRolesCombinationMinimum,
+      ),
+      'godfather_needs_two_mafia' => l.balanceSilencerNeedsTwoMafia,
       _ => l.rolesNoCitizenLeft,
     };
   }
@@ -301,43 +316,45 @@ class _OptionalRoleRowsState extends ConsumerState<OptionalRoleRows> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final r in OptionalRole.values) ...[
-          Builder(
-            builder: (context) {
-              final owned = _owns(r.code);
-              final on = widget.selected.contains(r);
-              final blocked = on ? null : _blocked(r);
-              return RoleRow(
-                key: OptionalRoleRows.rowKey(r),
-                face: _face(r),
-                name: _name(r),
-                power: !owned ? l.roleLockedHint : (blocked ?? _hint(r)),
-                maxPowerLines: 2,
-                dimmed: !owned,
-                trailing: owned
-                    ? Switch(
-                        key: OptionalRoleRows.switchKey(r),
-                        value: on,
-                        onChanged: on || blocked == null
-                            ? (v) => widget.onChanged(r, v)
-                            : null,
-                      )
-                    : StoreDoor(
-                        builder: (context, open) => Semantics(
-                          button: true,
-                          child: InkWell(
-                            key: OptionalRoleRows.lockKey(r),
-                            customBorder: const StadiumBorder(),
-                            onTap: open,
-                            child: DeckPill(l.roleLockedPill),
+        for (final r in OptionalRole.values)
+          if (!r.isNew ||
+              ref.watch(newRolesAvailableProvider).valueOrNull == true) ...[
+            Builder(
+              builder: (context) {
+                final owned = r.isFree || _owns(r.code);
+                final on = widget.selected.contains(r);
+                final blocked = on ? null : _blocked(r);
+                return RoleRow(
+                  key: OptionalRoleRows.rowKey(r),
+                  face: _face(r),
+                  name: _name(r),
+                  power: !owned ? l.roleLockedHint : (blocked ?? _hint(r)),
+                  maxPowerLines: 2,
+                  dimmed: !owned,
+                  trailing: owned
+                      ? Switch(
+                          key: OptionalRoleRows.switchKey(r),
+                          value: on,
+                          onChanged: on || blocked == null
+                              ? (v) => widget.onChanged(r, v)
+                              : null,
+                        )
+                      : StoreDoor(
+                          builder: (context, open) => Semantics(
+                            button: true,
+                            child: InkWell(
+                              key: OptionalRoleRows.lockKey(r),
+                              customBorder: const StadiumBorder(),
+                              onTap: open,
+                              child: DeckPill(l.roleLockedPill),
+                            ),
                           ),
                         ),
-                      ),
-              );
-            },
-          ),
-          const SizedBox(height: RolesTokens.rowGap),
-        ],
+                );
+              },
+            ),
+            const SizedBox(height: RolesTokens.rowGap),
+          ],
       ],
     );
   }

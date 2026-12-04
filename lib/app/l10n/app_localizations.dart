@@ -920,6 +920,24 @@ abstract class AppLocalizations {
   /// **'Who is lying to you tonight?'**
   String get nightPromptSniper;
 
+  /// No description provided for @errNewRolesClientRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone needs to update the app to use these roles.'**
+  String get errNewRolesClientRequired;
+
+  /// No description provided for @nightSpecialGuard.
+  ///
+  /// In en, this message translates to:
+  /// **'No guard tonight'**
+  String get nightSpecialGuard;
+
+  /// No description provided for @nightSpecialUndertaker.
+  ///
+  /// In en, this message translates to:
+  /// **'No read tonight'**
+  String get nightSpecialUndertaker;
+
   /// No description provided for @nightPromptGuard.
   ///
   /// In en, this message translates to:

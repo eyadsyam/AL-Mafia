@@ -53,6 +53,78 @@ MatchEngine table(List<Role> roles, {Set<int> dead = const {}, int actor = 0}) {
 }
 
 void main() {
+  final vectors =
+      jsonDecode(
+            File('supabase/tests/p4_roles_vectors.json').readAsStringSync(),
+          )
+          as Map;
+  for (final vector in vectors['night'] as List) {
+    test(vector['name'] as String, () {
+      final roles = (vector['roles'] as List)
+          .map((r) => Role.values.byName(r as String))
+          .toList();
+      final engine = table(roles);
+      for (final move in vector['moves'] as List) {
+        final [String action, int actor, int target] = move as List;
+        engine.match = engine.match.copyWith(currentActorSeat: actor);
+        engine.submitNightAction(
+          seat: actor,
+          kind: action == 'kill'
+              ? NightActionKind.mafiaVote
+              : NightActionKind.values.byName(action),
+          targetSeat: target,
+        );
+      }
+      final result = NightResolver.resolveNight(match: engine.match, now: now);
+      expect(result.report.victimSeats, vector['deaths']);
+      expect(result.savedSeat, vector['saved']);
+    });
+  }
+
+  test(
+    'private read vectors spend the mask once and leave the corpse truthful',
+    () {
+      for (final vector in vectors['reads'] as List) {
+        final undertakes = vector['action'] == 'undertake';
+        final engine = table([
+          undertakes ? Role.undertaker : Role.detective,
+          Role.godfather,
+          Role.mafia,
+          Role.citizen,
+          Role.citizen,
+          Role.citizen,
+        ], dead: undertakes ? {1} : {});
+        if (vector['spent'] == true) {
+          engine.submitNightAction(
+            seat: 0,
+            kind: NightActionKind.investigate,
+            targetSeat: 1,
+          );
+          engine.match = engine.match.copyWith(
+            dayNumber: 2,
+            currentActorSeat: 0,
+          );
+        }
+        final toolsAnswer = vector['toolsAnswer'];
+        final answer = engine.submitNightAction(
+          seat: 0,
+          kind: undertakes
+              ? NightActionKind.undertake
+              : NightActionKind.investigate,
+          targetSeat: 1,
+          replacementAnswer: toolsAnswer == 'unclear'
+              ? const InvestigateResult(
+                  targetSeat: 1,
+                  revealedRole: Role.citizen,
+                  obscured: 'unclear',
+                )
+              : null,
+        );
+        expect(answer?.obscured ?? answer?.revealedRole.name, vector['answer']);
+      }
+    },
+  );
+
   test(
     'legacy seeded matches replay with identical moves and stored bytes',
     () {
@@ -265,7 +337,7 @@ void main() {
       guardEnabled: true,
       undertakerEnabled: true,
     );
-    final base = MatchPreset.classic.roleCounts(8);
+    final base = MatchPreset.classic.roleCounts(14);
     final counts = replaceOptionalRoles(base, settings)!;
     expect(counts[Role.mafia], isNull);
     expect(mafiaTeamCount(counts), mafiaTeamCount(base));
@@ -276,7 +348,7 @@ void main() {
       isNull,
     );
 
-    final names = List.generate(8, (seat) => 'P$seat');
+    final names = List.generate(14, (seat) => 'P$seat');
     final engine = MatchEngine(clock: Clocks.monotonic());
     expect(
       () => engine.start(

@@ -7,11 +7,12 @@
  * and no PostgREST request that could return it. The whole point of putting
  * the deal here is that no client ever holds the table.
  */
-import { fail, handler, ok } from "../_shared/api.ts";
+import { fail, handler, newRoleRefusals, ok } from "../_shared/api.ts";
 import { FOUR_PLAYER_MIN_BUILD, readClientBuild } from "../_shared/client_build.ts";
 import { flagsFollowDeal, roomConfiguration } from "../_shared/room_configuration.ts";
 import { deadlineFor } from "../_shared/phases.ts";
 import { ensureRoleAccess, ensureScenarioAccess } from "../_shared/purchase_access.ts";
+import { newRoleDeckIssue, newRoles, wantsNewRoles } from "../_shared/new_roles.ts";
 import { storedDeal } from "../_shared/rules_choice.ts";
 
 /** The four-player Dart deal uses this same xorshift32 and card order. */
@@ -73,6 +74,17 @@ Deno.serve(handler(async (req, userId, db) => {
     if (roster.length < 5) return fail("BAD_REQUEST", "at least five players");
   }
   if (usesRules && roster.length > 15) return fail("BAD_REQUEST", "at most fifteen players");
+  const requestedNewRoles = wantsNewRoles(room.settings, roles ?? {}) || wantsNewRoles(settings);
+  if (requestedNewRoles) {
+    const { data: enabled, error } = await db.rpc("new_roles_available");
+    if (error) throw error;
+    if (!enabled) return fail("NEW_ROLES_DISABLED", "these roles are currently unavailable", 403);
+    const requested = Object.fromEntries(newRoles.map(({ role, flag }) =>
+      [role, Number(room.settings?.[flag] === true || settings?.[flag] === true || (roles?.[role] ?? 0) > 0)]));
+    // Minimums precede compatibility and replacement, including the four-seat path.
+    const issue = newRoleDeckIssue(roster.length, { mafia: 1, ...requested });
+    if (issue) return newRoleRefusals[issue]();
+  }
   let counts = roles as Record<string, number>;
   if (fourPlayer) {
     counts = { mafia: 1, doctor: 1, citizen: 2 };
@@ -81,7 +93,7 @@ Deno.serve(handler(async (req, userId, db) => {
     catch { return fail("BAD_REQUEST", "invalid role counts"); }
   }
   if (!counts || Array.isArray(counts) || typeof counts !== "object" ||
-      Object.entries(counts).some(([role, n]) => !["mafia", "silencer", "doctor", "detective", "elder", "sniper", "citizen"].includes(role) || !Number.isInteger(n) || n < 0 || n > 15)) {
+      Object.entries(counts).some(([role, n]) => !["mafia", "silencer", "doctor", "detective", "elder", "sniper", "citizen", ...newRoles.map((r) => r.role)].includes(role) || !Number.isInteger(n) || n < 0 || n > 15)) {
     return fail("BAD_REQUEST", "invalid role counts");
   }
   let effectiveSettings;
@@ -110,7 +122,14 @@ Deno.serve(handler(async (req, userId, db) => {
   if (total !== roster.length) return fail("BAD_REQUEST", "roles must sum to the roster");
   // One Detective per match, never more (owner, 2026-10-01).
   if ((counts.detective ?? 0) > 1) return fail("BAD_REQUEST", "one detective at most");
-  const mafia = (counts.mafia ?? 0) + (counts.silencer ?? 0);
+  if (requestedNewRoles) {
+    const issue = newRoleDeckIssue(roster.length, counts);
+    if (issue) return newRoleRefusals[issue]();
+    if (newRoles.some(({ role, flag }) => (counts[role] ?? 0) !== Number(effectiveSettings?.[flag] === true))) {
+      return fail("BAD_REQUEST", "new role counts must match the settings");
+    }
+  }
+  const mafia = (counts.mafia ?? 0) + (counts.silencer ?? 0) + (counts.godfather ?? 0);
   if (mafia < 1) return fail("BAD_REQUEST", "at least one mafia");
   if (mafia * 2 >= roster.length) return fail("BAD_REQUEST", "mafia may not reach parity at the start");
   if ((counts.silencer ?? 0) > 1 ||
@@ -146,8 +165,8 @@ Deno.serve(handler(async (req, userId, db) => {
       p_host_id: userId,
       p_roles: dealt,
       p_settings: effectiveSettings,
-      p_expected_settings: usesRules || fourPlayer ? room.settings : null,
-      p_expected_roster: usesRules || fourPlayer ? roster.map((player) => player.user_id) : null,
+      p_expected_settings: usesRules || fourPlayer || requestedNewRoles ? room.settings : null,
+      p_expected_roster: usesRules || fourPlayer || requestedNewRoles ? roster.map((player) => player.user_id) : null,
       // The deal runs on a clock like every other phase (doc 10 s8.2). Without
       // one it was the single phase a room could be stranded in for good.
       p_phase_ends_at: deadlineFor("reveal", effectiveSettings ?? {}),
@@ -156,6 +175,12 @@ Deno.serve(handler(async (req, userId, db) => {
   if (applyError) {
     if (String(applyError.message ?? "").includes("NOT_READY")) {
       return fail("NOT_READY", "the lobby is not ready", 409);
+    }
+    if (String(applyError.message).includes("NEW_ROLES_DISABLED")) {
+      return fail("NEW_ROLES_DISABLED", "these roles are currently unavailable", 403);
+    }
+    if (String(applyError.message).includes("NEW_ROLES_CLIENT_REQUIRED")) {
+      return fail("NEW_ROLES_CLIENT_REQUIRED", "update the app on every seat to use these roles", 409);
     }
     return fail("BAD_REQUEST", "match could not be started", 500);
   }

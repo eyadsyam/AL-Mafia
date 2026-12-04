@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/mafia_theme.dart';
+import '../theme/design_tokens.dart';
 
 /// One cell of the night grid.
 ///
@@ -22,6 +23,9 @@ class NightChoice {
   /// Whether it can be picked at all. A dead seat is drawn and not tappable.
   final bool selectable;
 
+  /// Use the neutral hatch to distinguish ineligible targets on corpse grids.
+  final bool equalLightDimming;
+
   /// The last tile. Drawn with a diamond in front of it so it reads as the
   /// odd one out rather than as a player nobody has heard of.
   final bool special;
@@ -37,6 +41,7 @@ class NightChoice {
     required this.label,
     this.indicatorCount = 0,
     this.selectable = true,
+    this.equalLightDimming = false,
     this.special = false,
     this.spent = false,
   });
@@ -100,37 +105,50 @@ class NightGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final spacing = context.spacing;
-    final gap = spacing.sm;
-    final columns = columnsFor(choices.length);
-    final rows = (choices.length + columns - 1) ~/ columns;
-
-    // Doc 14's 64dp tile, in tokens. Rows shrink below it on a short screen and
-    // never grow above it on a tall one.
+    final dense = choices.length > NightGridTokens.denseAbove;
+    final gap = dense ? NightGridTokens.denseGap : spacing.sm;
     final maxTile = spacing.xxl + spacing.md;
-    final maxHeight = rows * maxTile + (rows - 1) * gap;
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: maxHeight),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (var row = 0; row < rows; row++) ...[
-              if (row > 0) SizedBox(height: gap),
-              Expanded(
-                child: Row(
-                  children: [
-                    for (var column = 0; column < columns; column++) ...[
-                      if (column > 0) SizedBox(width: gap),
-                      Expanded(child: _cell(row * columns + column)),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        var columns = columnsFor(choices.length);
+        if (dense) {
+          const target = NightGridTokens.minTouchTarget;
+          final fitRows = ((constraints.maxHeight + gap) / (target + gap))
+              .floor();
+          final fitColumns = ((constraints.maxWidth + gap) / (target + gap))
+              .floor();
+          if (fitRows > 0 && fitColumns > columns) {
+            final needed = (choices.length + fitRows - 1) ~/ fitRows;
+            columns = needed.clamp(columns, fitColumns);
+          }
+        }
+        final rows = (choices.length + columns - 1) ~/ columns;
+        final maxHeight = rows * maxTile + (rows - 1) * gap;
+        return Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: maxHeight),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var row = 0; row < rows; row++) ...[
+                  if (row > 0) SizedBox(height: gap),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        for (var column = 0; column < columns; column++) ...[
+                          if (column > 0) SizedBox(width: gap),
+                          Expanded(child: _cell(row * columns + column)),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -140,6 +158,7 @@ class NightGrid extends StatelessWidget {
     return NightGridTile(
       key: NightGrid.tile(choice.seat),
       choice: choice,
+      compact: choices.length > NightGridTokens.denseAbove,
       selected: selectedSeat == choice.seat,
       onTap: onPick == null || !choice.selectable || choice.spent
           ? null
@@ -152,12 +171,14 @@ class NightGrid extends StatelessWidget {
 class NightGridTile extends StatelessWidget {
   final NightChoice choice;
   final bool selected;
+  final bool compact;
   final VoidCallback? onTap;
 
   const NightGridTile({
     super.key,
     required this.choice,
     required this.selected,
+    this.compact = false,
     required this.onTap,
   });
 
@@ -184,48 +205,61 @@ class NightGridTile extends StatelessWidget {
               color: selected ? colors.accentGold : colors.borderSubtle,
             ),
           ),
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: spacing.sm),
-            child: Stack(
-              children: [
-                // The reserved indicator, in the corner rather than in the
-                // flow: a tile is small now, and a slot that pushed the name
-                // sideways would make a Mafia tile a different shape from
-                // everybody else's.
-                Align(
-                  alignment: AlignmentDirectional.topStart,
-                  child: Padding(
-                    padding: EdgeInsets.only(top: spacing.xs),
-                    child: _Indicator(count: choice.indicatorCount),
+          child: CustomPaint(
+            painter: choice.equalLightDimming && !live
+                ? NightTargetHatch(
+                    dark: colors.surfaceBase,
+                    light: colors.surfaceOverlay,
+                    radius: radii.card,
+                  )
+                : null,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: compact ? spacing.xs : spacing.sm),
+              child: Stack(
+                children: [
+                  // The reserved indicator, in the corner rather than in the
+                  // flow: a tile is small now, and a slot that pushed the name
+                  // sideways would make a Mafia tile a different shape from
+                  // everybody else's.
+                  Align(
+                    alignment: AlignmentDirectional.topStart,
+                    child: Padding(
+                      padding: EdgeInsets.only(top: spacing.xs),
+                      child: _Indicator(count: choice.indicatorCount),
+                    ),
                   ),
-                ),
-                Center(
-                  child: Text.rich(
-                    TextSpan(
-                      children: [
-                        WidgetSpan(
-                          child: Icon(
-                            choice.spent
-                                ? Icons.lock_outline
-                                : Icons.diamond_outlined,
-                            size: type.bodySmall.fontSize,
-                            color: choice.special
-                                ? (live ? colors.textPrimary : colors.textMuted)
-                                : colors.surfaceRaised,
+                  Center(
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          if (!compact) WidgetSpan(
+                            child: Icon(
+                              choice.spent
+                                  ? Icons.lock_outline
+                                  : Icons.diamond_outlined,
+                              size: type.bodySmall.fontSize,
+                              color: choice.special
+                                  ? (live
+                                        ? colors.textPrimary
+                                        : colors.textMuted)
+                                  : colors.surfaceRaised,
+                            ),
                           ),
-                        ),
-                        TextSpan(text: ' ${choice.label}'),
-                      ],
-                    ),
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: type.bodySmall.emphasised.copyWith(
-                      color: live ? colors.textPrimary : colors.textMuted,
+                          TextSpan(text: compact ? choice.label : ' ${choice.label}'),
+                        ],
+                      ),
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: type.bodySmall.emphasised.copyWith(
+                        color: live || choice.equalLightDimming
+                            ? colors.textPrimary
+                            : colors.textMuted,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -268,4 +302,54 @@ class _Indicator extends StatelessWidget {
             ),
     );
   }
+}
+
+/// A low-contrast pattern for an unavailable target. The dark and light
+/// stripes are equally wide and equidistant from the neutral raised surface.
+class NightTargetHatch extends CustomPainter {
+  final Color dark;
+  final Color light;
+  final double radius;
+
+  const NightTargetHatch({
+    required this.dark,
+    required this.light,
+    required this.radius,
+  });
+
+  static void draw(Canvas canvas, Rect rect, Color dark, Color light) {
+    final paint = Paint()..isAntiAlias = false;
+    const width = NightGridTokens.hatchStroke;
+    const pitch = NightGridTokens.hatchPitch;
+    for (var y = rect.top + width; y + width * 2 <= rect.bottom; y += pitch) {
+      canvas.drawRect(
+        Rect.fromLTWH(rect.left, y, rect.width, width),
+        paint..color = dark,
+      );
+      canvas.drawRect(
+        Rect.fromLTWH(rect.left, y + width, rect.width, width),
+        paint..color = light,
+      );
+    }
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas.save();
+    canvas.clipRRect(
+      RRect.fromRectAndRadius(
+        rect.deflate(NightGridTokens.hatchInset),
+        Radius.circular(radius),
+      ),
+    );
+    draw(canvas, rect, dark, light);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(NightTargetHatch oldDelegate) =>
+      oldDelegate.dark != dark ||
+      oldDelegate.light != light ||
+      oldDelegate.radius != radius;
 }
