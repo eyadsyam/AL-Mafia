@@ -8101,6 +8101,79 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get bugReportTitle => 'بلّغ عن مشكلة';
+
+  @override
+  String get bugReportIntro => 'اكتب اللي حصل بكلامك. هنرد عليك على الإيميل.';
+
+  @override
+  String get bugReportDescription => 'حصل إيه؟';
+
+  @override
+  String get bugReportEmail => 'إيميلك';
+
+  @override
+  String get bugReportMode => 'بتلعب إزاي؟';
+
+  @override
+  String get bugReportModeTable => 'قعدة';
+
+  @override
+  String get bugReportModeOnline => 'أونلاين';
+
+  @override
+  String get bugReportPhase => 'كنت فين؟';
+
+  @override
+  String get bugReportPhaseSetup => 'قبل الماتش';
+
+  @override
+  String get bugReportPhaseNight => 'الليل';
+
+  @override
+  String get bugReportPhaseDay => 'النهار والنقاش';
+
+  @override
+  String get bugReportPhaseVote => 'التصويت';
+
+  @override
+  String get bugReportPhaseEnd => 'نهاية الماتش';
+
+  @override
+  String get bugReportPhaseStore => 'المتجر';
+
+  @override
+  String get bugReportPhaseSettings => 'الإعدادات';
+
+  @override
+  String get bugReportRoomCode => 'كود الأوضة (لو فاكره)';
+
+  @override
+  String get bugReportTooShort =>
+      'اكتب المشكلة بتفاصيل أكتر (10 حروف على الأقل).';
+
+  @override
+  String get bugReportTooLong => 'اكتب المشكلة في 1500 حرف أو أقل.';
+
+  @override
+  String get bugReportInvalidEmail => 'الإيميل مش مكتوب صح.';
+
+  @override
+  String get bugReportRetry => 'البلاغ ماتبعتش. اتأكد من الاتصال وجرّب تاني.';
+
+  @override
+  String get bugReportSend => 'ابعت البلاغ';
+
+  @override
+  String get bugReportSending => 'بيتبعت…';
+
+  @override
+  String get bugReportThanks => 'شكرًا إنك بلّغت. هيوصلك رد على الإيميل.';
+
+  @override
+  String get bugReportNumber => 'رقم البلاغ';
+
+  @override
   String get feedbackTitle => 'اقترح تحسين';
 
   @override

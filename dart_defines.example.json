@@ -1,4 +1,5 @@
 {
+  "BUG_REPORT_WEBHOOK_URL": "http://localhost:5678/webhook/mafia/bug-report",
   "SUPABASE_URL": "https://<project-ref>.supabase.co",
   "SUPABASE_KEY": "sb_publishable_...",
   "ADS_ENABLED": "false",

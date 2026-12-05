@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_build.dart';
+import '../../transport/bug_report_api.dart';
 import '../screens/online/online_session.dart';
 
 abstract class FeedbackApi {
@@ -32,6 +33,12 @@ class OnlineFeedbackApi implements FeedbackApi {
 }
 
 final feedbackApiProvider = Provider<FeedbackApi>(OnlineFeedbackApi.new);
+
+final bugReportApiProvider = Provider<BugReportApi>((ref) {
+  final api = BugReportApi.configured();
+  ref.onDispose(api.close);
+  return api;
+});
 
 /// «إيه رأيك في اللعبة؟»: one to five stars and an optional line, to the same
 /// `player_feedback` endpoint under `action: 'rating'`.

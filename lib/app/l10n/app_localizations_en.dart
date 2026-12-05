@@ -8221,6 +8221,81 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get bugReportTitle => 'Report a problem';
+
+  @override
+  String get bugReportIntro => 'Tell us what happened. We’ll reply by email.';
+
+  @override
+  String get bugReportDescription => 'What happened?';
+
+  @override
+  String get bugReportEmail => 'Your email';
+
+  @override
+  String get bugReportMode => 'How were you playing?';
+
+  @override
+  String get bugReportModeTable => 'In person';
+
+  @override
+  String get bugReportModeOnline => 'Online';
+
+  @override
+  String get bugReportPhase => 'Where were you?';
+
+  @override
+  String get bugReportPhaseSetup => 'Before the match';
+
+  @override
+  String get bugReportPhaseNight => 'Night';
+
+  @override
+  String get bugReportPhaseDay => 'Day and discussion';
+
+  @override
+  String get bugReportPhaseVote => 'Voting';
+
+  @override
+  String get bugReportPhaseEnd => 'End of the match';
+
+  @override
+  String get bugReportPhaseStore => 'Store';
+
+  @override
+  String get bugReportPhaseSettings => 'Settings';
+
+  @override
+  String get bugReportRoomCode => 'Room code (optional)';
+
+  @override
+  String get bugReportTooShort =>
+      'Describe the problem in at least 10 characters.';
+
+  @override
+  String get bugReportTooLong => 'Use up to 1500 characters.';
+
+  @override
+  String get bugReportInvalidEmail => 'Enter a valid email address.';
+
+  @override
+  String get bugReportRetry =>
+      'Couldn’t send the report. Check your connection and try again.';
+
+  @override
+  String get bugReportSend => 'Send report';
+
+  @override
+  String get bugReportSending => 'Sending…';
+
+  @override
+  String get bugReportThanks =>
+      'Thanks for letting us know. We’ll reply by email.';
+
+  @override
+  String get bugReportNumber => 'Report number';
+
+  @override
   String get feedbackTitle => 'Suggest an improvement';
 
   @override

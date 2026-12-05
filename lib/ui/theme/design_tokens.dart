@@ -3706,6 +3706,12 @@ abstract final class FeedbackTokens {
   static const int minLetters = 10;
 }
 
+abstract final class BugReportTokens {
+  static const int descriptionMinLines = 3;
+  static const int descriptionMaxLines = 5;
+  static const Duration requestTimeout = Duration(seconds: 15);
+}
+
 /// Retries that keep a dropped network call or storage write from costing the
 /// room or the match anything the player can see.
 abstract final class ReliabilityTokens {
