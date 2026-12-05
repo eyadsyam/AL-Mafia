@@ -107,7 +107,7 @@ void main() {
       );
     });
 
-    test('no source file opens a network connection', () {
+    test('only the explicit bug report transport may import HTTP', () {
       const networkApis = [
         'dart:io\'',
         'HttpClient',
@@ -123,8 +123,15 @@ void main() {
               .whereType<File>()
               .where((f) => f.path.endsWith('.dart'))) {
         final source = file.readAsStringSync();
+        final path = file.path.replaceAll('\\', '/');
         for (final api in networkApis) {
           if (source.contains(api)) {
+            // This transport is called only by the report submit action on
+            // public screens. The checks for offline engine imports still apply.
+            if (path == 'lib/transport/bug_report_api.dart' &&
+                api == 'package:http/') {
+              continue;
+            }
             offenders.add('${file.path} → $api');
           }
         }
@@ -137,11 +144,11 @@ void main() {
       );
     });
 
-    test('no dependency is a networking package', () {
+    test('no other direct networking package is added', () {
       final pubspec = read('pubspec.yaml');
       // Read only the dependency blocks, so a package name mentioned in a
       // comment does not trip the check.
-      const networkPackages = ['http:', 'dio:', 'web_socket_channel:', 'grpc:'];
+      const networkPackages = ['dio:', 'web_socket_channel:', 'grpc:'];
       for (final package in networkPackages) {
         expect(
           pubspec.contains('\n  $package'),

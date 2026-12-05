@@ -7,6 +7,7 @@ import '../../../engine/models/enums.dart'
     show DiscussionMode, DayTieRule, Role;
 import '../../../engine/models/match_settings.dart';
 import '../../../engine/presets.dart';
+import '../../../transport/bug_report_api.dart';
 import 'optional_roles.dart';
 import '../../l10n_ext.dart';
 import '../../theme/mafia_theme.dart';
@@ -282,7 +283,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           icon: Icons.chat_bubble_outline,
           label: l10n.feedbackTitle,
           hint: l10n.feedbackSubtitle,
-          onTap: () => showFeedbackSheet(context),
+          onTap: () =>
+              showFeedbackSheet(context, reportPhase: BugReportPhase.settings),
         ),
     ];
 

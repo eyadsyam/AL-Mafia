@@ -110,11 +110,12 @@ void main() {
       );
       expect(UpdatePolicy.none.bannerMode, BannerMode.perScreen);
       final version = RegExp(
-        r'^version:\s*\S+\+(\d+)\s*$',
+        r'^version:\s*(\S+)\+(\d+)\s*$',
         multiLine: true,
-      ).firstMatch(File('pubspec.yaml').readAsStringSync())!.group(1)!;
+      ).firstMatch(File('pubspec.yaml').readAsStringSync())!;
+      expect(version.group(1), kAppVersion);
       expect(
-        int.parse(version),
+        int.parse(version.group(2)!),
         kAppBuildNumber,
         reason: 'lib/app/app_build.dart must match the +build in pubspec.yaml',
       );

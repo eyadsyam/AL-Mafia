@@ -13993,6 +13993,150 @@ abstract class AppLocalizations {
   /// **'You were whispering to {x}, and {xg, select, female{she was} other{he was}} Mafia. What is between you two?'**
   String confrontationC14Female(String x, String xg);
 
+  /// No description provided for @bugReportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Report a problem'**
+  String get bugReportTitle;
+
+  /// No description provided for @bugReportIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell us what happened. We’ll reply by email.'**
+  String get bugReportIntro;
+
+  /// No description provided for @bugReportDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'What happened?'**
+  String get bugReportDescription;
+
+  /// No description provided for @bugReportEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Your email'**
+  String get bugReportEmail;
+
+  /// No description provided for @bugReportMode.
+  ///
+  /// In en, this message translates to:
+  /// **'How were you playing?'**
+  String get bugReportMode;
+
+  /// No description provided for @bugReportModeTable.
+  ///
+  /// In en, this message translates to:
+  /// **'In person'**
+  String get bugReportModeTable;
+
+  /// No description provided for @bugReportModeOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'Online'**
+  String get bugReportModeOnline;
+
+  /// No description provided for @bugReportPhase.
+  ///
+  /// In en, this message translates to:
+  /// **'Where were you?'**
+  String get bugReportPhase;
+
+  /// No description provided for @bugReportPhaseSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Before the match'**
+  String get bugReportPhaseSetup;
+
+  /// No description provided for @bugReportPhaseNight.
+  ///
+  /// In en, this message translates to:
+  /// **'Night'**
+  String get bugReportPhaseNight;
+
+  /// No description provided for @bugReportPhaseDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Day and discussion'**
+  String get bugReportPhaseDay;
+
+  /// No description provided for @bugReportPhaseVote.
+  ///
+  /// In en, this message translates to:
+  /// **'Voting'**
+  String get bugReportPhaseVote;
+
+  /// No description provided for @bugReportPhaseEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End of the match'**
+  String get bugReportPhaseEnd;
+
+  /// No description provided for @bugReportPhaseStore.
+  ///
+  /// In en, this message translates to:
+  /// **'Store'**
+  String get bugReportPhaseStore;
+
+  /// No description provided for @bugReportPhaseSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get bugReportPhaseSettings;
+
+  /// No description provided for @bugReportRoomCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Room code (optional)'**
+  String get bugReportRoomCode;
+
+  /// No description provided for @bugReportTooShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe the problem in at least 10 characters.'**
+  String get bugReportTooShort;
+
+  /// No description provided for @bugReportTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Use up to 1500 characters.'**
+  String get bugReportTooLong;
+
+  /// No description provided for @bugReportInvalidEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid email address.'**
+  String get bugReportInvalidEmail;
+
+  /// No description provided for @bugReportRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t send the report. Check your connection and try again.'**
+  String get bugReportRetry;
+
+  /// No description provided for @bugReportSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send report'**
+  String get bugReportSend;
+
+  /// No description provided for @bugReportSending.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending…'**
+  String get bugReportSending;
+
+  /// No description provided for @bugReportThanks.
+  ///
+  /// In en, this message translates to:
+  /// **'Thanks for letting us know. We’ll reply by email.'**
+  String get bugReportThanks;
+
+  /// No description provided for @bugReportNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Report number'**
+  String get bugReportNumber;
+
   /// No description provided for @feedbackTitle.
   ///
   /// In en, this message translates to:

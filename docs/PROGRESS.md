@@ -4156,3 +4156,9 @@ Verified:   flutter test 4855 pass (1 skipped as before); engine and fuzz rerun 
 Gate:       PASS
 Open:       first web visit downloads ~25 MB, time to «كمل» on a real phone not measured; leave_room 500 ×1 with no database error logged (watch); the phone checklist in TEST-PLAN §7
 
+## PHASE T7 — done
+Built:      «بلّغ عن مشكلة» in Profile and Settings feedback on 1.7.0+23, with a local n8n webhook and a named-tunnel setup for T10.
+Files:      lib/transport/bug_report_api.dart, lib/ui/feedback/, lib/ui/screens/setup/settings_screen.dart, lib/ui/theme/design_tokens.dart, lib/app/{app_build.dart,l10n/}, pubspec.*, dart_defines.example.json, test/{platform,unit,widget}/, triage working/{build_main.py,wf-main.json}, .tools/{triage-tunnel/,start-n8n-triage.ps1}, 04 - Tests/Game Integration.
+Verified:   Flutter analyze clean, 4864 tests passed with 1 skipped, Dart format clean, web release built, n8n health and three CORS origins passed. Local Playwright intake MM-261204-119 reached Reports Log and Gmail. Execution 118 returned Arabic HTTP 400 without AI. The final receipt was verified with the recorded response and the phone and desktop screenshots were inspected.
+Gate:       PASS
+Open:       T10 creates the named tunnel and DNS route, starts n8n with the public webhook base, and publishes the reviewed web build.

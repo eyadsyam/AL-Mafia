@@ -8,6 +8,7 @@ import 'package:mafia_master/engine/models/player.dart';
 import 'package:mafia_master/transport/account_auth.dart';
 import 'package:mafia_master/transport/online_backend.dart';
 import 'package:mafia_master/ui/account/account_sheet.dart';
+import 'package:mafia_master/ui/feedback/bug_report_sheet.dart';
 import 'package:mafia_master/ui/feedback/feedback_api.dart';
 import 'package:mafia_master/ui/feedback/feedback_sheet.dart';
 import 'package:mafia_master/ui/social/directory.dart';
@@ -101,6 +102,10 @@ void main() {
     expect(find.text(arStrings.accountSaveEmail), findsOneWidget);
     expect(find.byKey(FeedbackSheet.fieldKey), findsNothing);
     expect(find.byKey(FeedbackSheet.sendKey), findsNothing);
+    await tester.tap(find.byKey(FeedbackSheet.kindKey('problem')));
+    await tester.pumpAndSettle();
+    expect(find.byType(BugReportSheet), findsOneWidget);
+    expect(api.calls, 0);
   });
 
   testWidgets('the form appears in place after sign-in', (tester) async {
@@ -157,7 +162,7 @@ void main() {
   testWidgets('rate limit keeps typed text', (tester) async {
     await open(tester);
     api.failure = const BackendException('RATE_LIMITED', 'later');
-    await tester.tap(find.byKey(FeedbackSheet.kindKey('problem')));
+    await tester.tap(find.byKey(FeedbackSheet.kindKey('idea')));
     await write(tester, 'مشكلة جديدة في اللعبة');
     expect(button(tester).onPressed, isNotNull);
     await tester.tap(find.byKey(FeedbackSheet.sendKey));
@@ -171,6 +176,17 @@ void main() {
           .text,
       'مشكلة جديدة في اللعبة',
     );
+  });
+
+  testWidgets('the problem tile opens the report with the account email', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.tap(find.byKey(FeedbackSheet.kindKey('problem')));
+    await tester.pumpAndSettle();
+    final email = tester.widget<TextField>(find.byKey(BugReportSheet.emailKey));
+    expect(email.controller!.text, _account.email);
+    expect(api.calls, 0);
   });
 
   testWidgets('server TOO_SHORT shows the hint and keeps the text', (

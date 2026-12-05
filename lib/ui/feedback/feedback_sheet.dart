@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/asset_constants.dart';
 import '../../data/player_profile.dart' show playerProfileProvider;
 import '../../transport/account_auth.dart' show AccountProfile;
+import '../../transport/bug_report_api.dart';
 import '../../transport/online_backend.dart';
 import '../account/account_sheet.dart'
     show AccountStep, accountProfileProvider, showAccountSheet;
@@ -13,18 +14,23 @@ import '../social/directory.dart' show directoryApiProvider;
 import '../theme/design_tokens.dart';
 import '../theme/mafia_theme.dart';
 import '../widgets/deck/deck_buttons.dart';
+import 'bug_report_sheet.dart';
 import 'feedback_api.dart';
 
-Future<void> showFeedbackSheet(BuildContext context) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => const FeedbackSheet(),
-    );
+Future<void> showFeedbackSheet(
+  BuildContext context, {
+  BugReportPhase reportPhase = BugReportPhase.setup,
+}) => showModalBottomSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  builder: (_) => FeedbackSheet(reportPhase: reportPhase),
+);
 
 class FeedbackSheet extends ConsumerStatefulWidget {
-  const FeedbackSheet({super.key});
+  const FeedbackSheet({this.reportPhase = BugReportPhase.setup, super.key});
+
+  final BugReportPhase reportPhase;
 
   static const sendKey = ValueKey('feedback_send');
   static const fieldKey = ValueKey('feedback_body');
@@ -94,6 +100,14 @@ class _FeedbackSheetState extends ConsumerState<FeedbackSheet> {
   }
 
   bool get _ready => _kind != null && _bodyReady;
+
+  void _pickKind(String kind) {
+    if (kind == 'problem') {
+      showBugReportSheet(context, initialPhase: widget.reportPhase);
+    } else {
+      setState(() => _kind = kind);
+    }
+  }
 
   Future<void> _google() async {
     setState(() => _googleBusy = true);
@@ -252,6 +266,12 @@ class _FeedbackSheetState extends ConsumerState<FeedbackSheet> {
                           initial: AccountStep.signUp,
                         ),
                       ),
+                      SizedBox(height: s.sm),
+                      RimButton(
+                        key: FeedbackSheet.kindKey('problem'),
+                        label: context.l10n.bugReportTitle,
+                        onPressed: () => _pickKind('problem'),
+                      ),
                       if (_error != null) ...[
                         SizedBox(height: s.sm),
                         Text(_error!, style: type.bodySmall),
@@ -309,9 +329,8 @@ class _FeedbackSheetState extends ConsumerState<FeedbackSheet> {
                                     key: FeedbackSheet.kindKey(
                                       _kinds[row * 3 + col].$1,
                                     ),
-                                    onTap: () => setState(
-                                      () => _kind = _kinds[row * 3 + col].$1,
-                                    ),
+                                    onTap: () =>
+                                        _pickKind(_kinds[row * 3 + col].$1),
                                     child: Container(
                                       height: FeedbackTokens.tileHeight,
                                       decoration: BoxDecoration(
