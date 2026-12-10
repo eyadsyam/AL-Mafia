@@ -38,7 +38,9 @@ export function deriveSeed(
   const a = matchSeed >>> 0;
   const b = (Math.imul(saltCode(salt), 31) >>> 0) & MASK32;
   const c = (Math.imul(index, 104729) >>> 0) & MASK32;
-  return ((a ^ b ^ c) >>> 0) & MASK32;
+  // `>>> 0`, not `& MASK32`: in JS `&` yields a signed int32, so any result
+  // at or above 2^31 came back negative while Dart returns it unsigned.
+  return (a ^ b ^ c) >>> 0;
 }
 
 /** splitmix32. Mirrors `_mix32`. */
