@@ -224,9 +224,9 @@ class _SealPainter extends CustomPainter {
         ..shader = RadialGradient(
           center: const Alignment(-0.4, -0.5),
           colors: [
-            Color.lerp(wax, Colors.white, 0.25)!,
+            Color.lerp(wax, FunTokens.waxHighlight, FunTokens.waxHighlightMix)!,
             wax,
-            Color.lerp(wax, Colors.black, 0.35)!,
+            Color.lerp(wax, FunTokens.waxShade, FunTokens.waxShadeMix)!,
           ],
           stops: const [0, 0.55, 1],
         ).createShader(Rect.fromCircle(center: c, radius: r)),
@@ -237,7 +237,9 @@ class _SealPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = FunTokens.awardStroke / 2
-        ..color = Colors.black.withValues(alpha: 0.25),
+        ..color = FunTokens.waxShade.withValues(
+          alpha: FunTokens.sealRingOpacity,
+        ),
     );
   }
 

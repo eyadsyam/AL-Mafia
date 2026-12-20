@@ -2553,6 +2553,14 @@ abstract final class FunTokens {
     Color(0xFF5C3A24),
     Color(0xFFC9A45C),
   ];
+
+  /// How a seal's wax is lit: lerped toward white at its highlight and toward
+  /// black at its shadow, with a faint dark ring pressed inside the rim.
+  static const Color waxHighlight = Color(0xFFFFFFFF);
+  static const Color waxShade = Color(0xFF000000);
+  static const double waxHighlightMix = 0.25;
+  static const double waxShadeMix = 0.35;
+  static const double sealRingOpacity = 0.25;
 }
 
 /// The 1.0.1 design pass (2026-09-26): one engraved card system for every
