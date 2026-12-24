@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../../platform/reduce_motion.dart';
+import '../theme/design_tokens.dart';
 import '../theme/mafia_theme.dart';
 import 'ambient_motion.dart';
 
@@ -20,7 +21,7 @@ class BottomHaze extends StatelessWidget {
   /// Fraction of the available height the haze covers.
   final double extent;
 
-  const BottomHaze({super.key, this.extent = 0.28});
+  const BottomHaze({super.key, this.extent = AtmosphereTokens.hazeExtent});
 
   @override
   Widget build(BuildContext context) {
@@ -38,15 +39,16 @@ class BottomHaze extends StatelessWidget {
                 end: Alignment.bottomCenter,
                 colors: [
                   colors.surfaceBase.withValues(alpha: 0.0),
-                  colors.surfaceBase.withValues(alpha: 0.30),
-                  // Not opaque. At 0.92 this reached the app's near-black and
-                  // put a flat black band across the bottom third of a screen
-                  // whose whole point is that it is *not* black — it undid the
-                  // warm ground exactly where the title and the primary action
-                  // sit. It only has to settle the cards onto something.
-                  colors.surfaceBase.withValues(alpha: 0.55),
+                  colors.surfaceBase.withValues(
+                    alpha: AtmosphereTokens.hazeMidAlpha,
+                  ),
+                  // Not opaque: it only has to settle the cards onto
+                  // something (see AtmosphereTokens.hazeEndAlpha).
+                  colors.surfaceBase.withValues(
+                    alpha: AtmosphereTokens.hazeEndAlpha,
+                  ),
                 ],
-                stops: const [0.0, 0.6, 1.0],
+                stops: const [0.0, AtmosphereTokens.hazeMidStop, 1.0],
               ),
             ),
           ),
@@ -91,20 +93,24 @@ class _BulbFlickerState extends State<BulbFlicker>
   late final Ticker _ticker;
   final ValueNotifier<double> _brightness = ValueNotifier(1.0);
 
-  /// Peak deviation from full brightness.
-  static const double _depth = 0.03;
-
   @override
   void initState() {
     super.initState();
     _ticker = createTicker((elapsed) {
       final t = elapsed.inMicroseconds / 1e6;
       // Three periods with no common multiple worth waiting for.
-      final wander =
-          math.sin(t / 2.7) * 0.5 +
-          math.sin(t / 1.13 + 1.7) * 0.32 +
-          math.sin(t / 0.41 + 3.1) * 0.18;
-      _brightness.value = 1.0 - _depth * (0.5 + 0.5 * wander);
+      var wander = 0.0;
+      for (var i = 0; i < AtmosphereTokens.flickerPeriods.length; i++) {
+        wander +=
+            math.sin(
+              t / AtmosphereTokens.flickerPeriods[i] +
+                  AtmosphereTokens.flickerPhases[i],
+            ) *
+            AtmosphereTokens.flickerWeights[i];
+      }
+      // wander is in [-1, 1]; map it onto [1 - depth, 1].
+      _brightness.value =
+          1.0 - AtmosphereTokens.flickerDepth * (0.5 + 0.5 * wander);
     });
   }
 
@@ -153,7 +159,9 @@ class _BulbFlickerState extends State<BulbFlicker>
           child: ValueListenableBuilder<double>(
             valueListenable: _brightness,
             builder: (context, brightness, _) => ColoredBox(
-              color: Colors.black.withValues(alpha: 1.0 - brightness),
+              color: AtmosphereTokens.flickerDimmer.withValues(
+                alpha: 1.0 - brightness,
+              ),
             ),
           ),
         ),

@@ -3385,6 +3385,34 @@ abstract final class RolesTokens {
   static const double sheetBackdropAlpha = 0.28;
 }
 
+/// The home screen's room: [BottomHaze] along the bottom edge and the
+/// [BulbFlicker] over the whole spread (`lib/ui/widgets/room_atmosphere.dart`).
+abstract final class AtmosphereTokens {
+  /// Fraction of the available height the bottom haze covers.
+  static const double hazeExtent = 0.28;
+
+  /// Haze opacity at [hazeMidStop] and at the bottom edge. Not opaque: at 0.92
+  /// the haze reached the app's near-black and put a flat band under the
+  /// title and the primary action.
+  static const double hazeMidAlpha = 0.30;
+  static const double hazeEndAlpha = 0.55;
+  static const double hazeMidStop = 0.6;
+
+  /// Peak deviation from full brightness. 3% feels alive and is far too little
+  /// to compare two cards by.
+  static const double flickerDepth = 0.03;
+
+  /// Three sine waves at unrelated periods (seconds), their phase offsets
+  /// (radians) and weights (summing to 1), so the drift never visibly repeats.
+  static const List<double> flickerPeriods = [2.7, 1.13, 0.41];
+  static const List<double> flickerPhases = [0, 1.7, 3.1];
+  static const List<double> flickerWeights = [0.5, 0.32, 0.18];
+
+  /// The fill that takes light out of the room. Plain black, not a tinted
+  /// shade: on the near-black ground it only has to darken.
+  static const Color flickerDimmer = Color(0xFF000000);
+}
+
 /// «خزنتي» (owner, 2026-10-29): what a player owns, each kind in its own
 /// room with its own art, instead of one list.
 abstract final class MyVaultTokens {
