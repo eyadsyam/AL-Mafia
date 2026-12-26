@@ -20,7 +20,7 @@ Read only the section you need. Use Grep to find it, then Read with a line range
 3. `lib/engine/**` is pure: no Flutter imports, no `DateTime.now()`, no unseeded `Random()`.
 4. The app never invents a fact. No eligible trace or confrontation → output nothing.
 5. Voice is never load-bearing. Online matches must complete with voice fully broken.
-6. Zero hardcoded colours, sizes, durations outside `lib/core/theme/design_tokens.dart`.
+6. Zero hardcoded colours, sizes, durations outside `lib/ui/theme/design_tokens.dart` (raw palette swatches live in `lib/core/theme/app_colors.dart`).
 7. Arabic: line-height 1.6, zero letter-spacing, text scale locked at 1.0.
 
 ## Token discipline
