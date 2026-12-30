@@ -168,22 +168,32 @@ Future<Uint8List> _cardPng({
   );
 
   void line(String value, double top, double fontSize, Color color) {
-    final painter = TextPainter(
-      text: TextSpan(
-        text: value,
-        style: TextStyle(
-          color: color,
-          fontSize: fontSize,
-          fontWeight: FontWeight.w700,
-          height: rtl ? 1.6 : 1.2,
-          letterSpacing: rtl ? 0 : null,
-        ),
-      ),
-      textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
-      textAlign: rtl ? TextAlign.right : TextAlign.left,
-      maxLines: 2,
-    )..layout(maxWidth: size.width - ShareCardTokens.edge * 3);
-    painter.paint(canvas, Offset(ShareCardTokens.edge * 1.5, top));
+    final painter =
+        TextPainter(
+          text: TextSpan(
+            text: value,
+            style: TextStyle(
+              color: color,
+              fontSize: fontSize,
+              fontWeight: FontWeight.w700,
+              height: rtl
+                  ? ShareCardTokens.arabicLineHeight
+                  : ShareCardTokens.latinLineHeight,
+              letterSpacing: rtl ? 0 : null,
+            ),
+          ),
+          textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+          textAlign: rtl ? TextAlign.right : TextAlign.left,
+          maxLines: 2,
+        )..layout(
+          maxWidth:
+              size.width -
+              ShareCardTokens.edge * ShareCardTokens.textMarginEdges,
+        );
+    painter.paint(
+      canvas,
+      Offset(ShareCardTokens.edge * ShareCardTokens.textInsetEdges, top),
+    );
   }
 
   line(
@@ -197,20 +207,20 @@ Future<Uint8List> _cardPng({
   }
   line(
     winner,
-    size.height * 0.36,
+    size.height * ShareCardTokens.winnerTop,
     ShareCardTokens.resultSize,
     ShareCardTokens.headline,
   );
   line(
     '$days',
-    size.height * 0.58,
+    size.height * ShareCardTokens.daysTop,
     ShareCardTokens.resultSize,
     ShareCardTokens.gold,
   );
   if (rank != null) {
     line(
       rank,
-      size.height * 0.72,
+      size.height * ShareCardTokens.rankTop,
       ShareCardTokens.bodySize,
       ShareCardTokens.gold,
     );
@@ -218,7 +228,7 @@ Future<Uint8List> _cardPng({
   if (awards != null) {
     line(
       awards,
-      size.height * 0.775,
+      size.height * ShareCardTokens.awardsTop,
       ShareCardTokens.bodySize,
       ShareCardTokens.headline,
     );
@@ -278,7 +288,9 @@ void _paintIdentity(
         color: plate == null ? ShareCardTokens.headline : plateTextColor(plate),
         fontSize: ShareCardTokens.bodySize,
         fontWeight: FontWeight.w700,
-        height: rtl ? 1.6 : 1.2,
+        height: rtl
+            ? ShareCardTokens.arabicLineHeight
+            : ShareCardTokens.latinLineHeight,
         letterSpacing: rtl ? 0 : null,
       ),
     ),

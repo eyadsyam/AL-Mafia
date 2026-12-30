@@ -1101,6 +1101,22 @@ abstract final class ShareCardTokens {
   static const double identityTop = 0.17;
   static const double identityNameGap = 36;
   static const Color identitySeal = Color(0xFF2A2522);
+
+  /// Where each row's top sits, as a fraction of the card's height, below
+  /// the title and the identity seal ([identityTop]).
+  static const double winnerTop = 0.36;
+  static const double daysTop = 0.58;
+  static const double rankTop = 0.72;
+  static const double awardsTop = 0.775;
+
+  /// The text column starts 1.5 edges in (clear of the gold rule at one
+  /// edge) and is 3 edges narrower than the card.
+  static const double textInsetEdges = 1.5;
+  static const double textMarginEdges = 3;
+
+  /// Line height: CLAUDE.md rule 7 for Arabic, tighter for Latin display.
+  static const double arabicLineHeight = 1.6;
+  static const double latinLineHeight = 1.2;
 }
 
 /// Border radius tokens.
