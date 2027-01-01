@@ -10,6 +10,7 @@ import '../theme/design_tokens.dart';
 import '../theme/mafia_theme.dart';
 import '../widgets/deck/deck_form_sheet.dart';
 import '../../transport/online_backend.dart' show BackendException;
+import '../account/handle_rules.dart' show handlePattern;
 import '../screens/online/online_session.dart';
 import 'directory.dart';
 import 'directory_settings.dart';
@@ -809,9 +810,7 @@ class _FriendsSheetState extends ConsumerState<FriendsSheet> {
       final typed = _query.replaceFirst(RegExp(r'^@'), '');
       if (!inviting &&
           _query.startsWith('@') &&
-          RegExp(
-            r'^[A-Za-z0-9_\u0621-\u064A\u0660-\u0669]{3,20}$',
-          ).hasMatch(typed)) {
+          handlePattern.hasMatch(typed)) {
         children.add(
           _Section(
             children: [
