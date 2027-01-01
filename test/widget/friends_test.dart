@@ -328,6 +328,14 @@ void main() {
       await tester.enterText(find.byKey(FriendsSheetKeys.search), 'sara');
       await tester.pumpAndSettle();
       expect(find.byKey(FriendsSheetKeys.addHandle), findsNothing);
+      // The same rule as the username field (handlePattern): Arabic letters
+      // and digits count, fewer than three characters do not.
+      await tester.enterText(find.byKey(FriendsSheetKeys.search), '@ليلى_٢');
+      await tester.pumpAndSettle();
+      expect(find.byKey(FriendsSheetKeys.addHandle), findsOneWidget);
+      await tester.enterText(find.byKey(FriendsSheetKeys.search), '@sa');
+      await tester.pumpAndSettle();
+      expect(find.byKey(FriendsSheetKeys.addHandle), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
